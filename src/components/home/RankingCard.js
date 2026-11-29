@@ -29,6 +29,7 @@ function RankRow({ rank, username, name, avatar, points, highlight, theme }) {
   return (
     <Link
       href={`/${username}`}
+      prefetch={false}
       className={`flex items-center gap-2.5 rounded-xl px-2 py-2 transition ${
         highlight
           ? "bg-primary-50 dark:bg-[#2b3a2a]"

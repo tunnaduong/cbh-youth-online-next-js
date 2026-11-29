@@ -45,6 +45,7 @@ export default function CategoryGrid({ categories = [] }) {
             <Link
               key={category.slug}
               href={`/forum/${category.slug}`}
+              prefetch={false}
               title={subforums.map((sub) => sub.name).join(", ")}
               className={`group flex items-center gap-3 rounded-xl p-3 transition hover:-translate-y-0.5 hover:shadow-md ${style.tile}`}
             >

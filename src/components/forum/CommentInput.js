@@ -1,12 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Button, Popover, Dropdown } from "antd";
 import { LuType, LuArrowUp, LuChevronDown } from "react-icons/lu";
 import { RiEmojiStickerLine, RiImageAddLine } from "react-icons/ri";
 import { useAuthContext } from "@/contexts/Support";
-import Picker from "@emoji-mart/react";
 import { useTheme } from "@/contexts/themeContext";
+
+const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
 import MarkdownToolbar from "@/components/ui/MarkdownToolbar";
 import MarkdownRenderer from "@/components/ui/MarkdownRenderer";
 import MentionSuggestionsDropdown from "@/components/ui/MentionSuggestionsDropdown";
@@ -348,18 +350,20 @@ export function CommentInput({
               trigger={["click"]}
               placement="topLeft"
               content={
-                <div>
-                  <Picker
-                    data={async () => (await import("@emoji-mart/data")).default}
-                    onEmojiSelect={(emoji) => insertEmojiAtCursor(emoji.native)}
-                    previewPosition="none"
-                    searchPosition="none"
-                    navPosition="top"
-                    locale="vi"
-                    skinTonePosition="none"
-                    theme={theme}
-                  />
-                </div>
+                showEmoji ? (
+                  <div>
+                    <Picker
+                      data={async () => (await import("@emoji-mart/data")).default}
+                      onEmojiSelect={(emoji) => insertEmojiAtCursor(emoji.native)}
+                      previewPosition="none"
+                      searchPosition="none"
+                      navPosition="top"
+                      locale="vi"
+                      skinTonePosition="none"
+                      theme={theme}
+                    />
+                  </div>
+                ) : null
               }
               styles={{ body: { padding: 0 } }}
             >

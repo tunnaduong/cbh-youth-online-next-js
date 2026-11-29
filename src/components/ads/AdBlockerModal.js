@@ -8,7 +8,7 @@ import { isChatLite, isInApp } from "@/utils/appMode";
 
 const DISMISS_STORAGE_KEY = "cbh_adblock_dismissed_at";
 const DISMISS_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ
-const INITIAL_CHECK_DELAY_MS = 1500;
+const INITIAL_CHECK_DELAY_MS = 3500;
 
 const SUPPRESSED_PREFIXES = [
   "/admin",

@@ -1,11 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Button, Popover } from "antd";
 import { Send, Paperclip, Pencil, X, FileText, Video, Undo2 } from "lucide-react";
 import { RiEmojiStickerLine } from "react-icons/ri";
-import Picker from "@emoji-mart/react";
 import { useTheme } from "@/contexts/themeContext";
+
+const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
 import MentionSuggestionsDropdown from "@/components/ui/MentionSuggestionsDropdown";
 import SlashCommandSuggestionsDropdown from "@/components/ui/SlashCommandSuggestionsDropdown";
 import { useMentionInput } from "@/hooks/useMentionInput";
@@ -368,18 +370,20 @@ export default function MessageInput({
           open={showEmoji}
           onOpenChange={(open) => setShowEmoji(open)}
           content={
-            <div>
-              <Picker
-                data={async () => (await import("@emoji-mart/data")).default}
-                onEmojiSelect={(emoji) => insertEmoji(emoji.native)}
-                previewPosition="none"
-                searchPosition="none"
-                navPosition="top"
-                locale="vi"
-                skinTonePosition="none"
-                theme={theme}
-              />
-            </div>
+            showEmoji ? (
+              <div>
+                <Picker
+                  data={async () => (await import("@emoji-mart/data")).default}
+                  onEmojiSelect={(emoji) => insertEmoji(emoji.native)}
+                  previewPosition="none"
+                  searchPosition="none"
+                  navPosition="top"
+                  locale="vi"
+                  skinTonePosition="none"
+                  theme={theme}
+                />
+              </div>
+            ) : null
           }
           styles={{ body: { padding: 0 } }}
         >

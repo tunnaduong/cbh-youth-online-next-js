@@ -53,18 +53,77 @@ export function formatCommentCount(value) {
 }
 
 export const getVoteScore = (post) =>
-  post.votes?.reduce((sum, vote) => sum + (vote.vote_value || 0), 0) || 0;
+  typeof post.vote_score === "number"
+    ? post.vote_score
+    : post.votes?.reduce((sum, vote) => sum + (vote.vote_value || 0), 0) || 0;
 
 export const getLikeCount = (post) =>
-  post.votes?.filter((vote) => vote.vote_value > 0).length || 0;
+  typeof post.like_count === "number"
+    ? post.like_count
+    : post.votes?.filter((vote) => vote.vote_value > 0).length || 0;
 
 // Short label describing what kind of content a post carries.
 export function getPostKind(post) {
+  if (post.post_kind) return post.post_kind;
   if (post.document_urls?.length) return "Tài liệu";
   if (post.video_urls?.length) return "Video";
   if (post.image_urls?.length > 1) return "Album ảnh";
   if (post.image_urls?.length) return "Hình ảnh";
   return "Thảo luận";
+}
+
+// Strip raw HTML bodies and unused fields before passing posts across the
+// Server -> Client RSC boundary (some posts carry 80+ KB of HTML, whereas
+// homepage cards only display a 2-line plain-text excerpt).
+export function slimHomePost(post) {
+  if (!post) return post;
+  const fullText = post.excerpt ?? htmlToText(post.content);
+  const excerpt =
+    fullText.length > 260 ? `${fullText.slice(0, 260).trimEnd()}…` : fullText;
+  const firstImage = post.image_urls?.[0] || null;
+  return {
+    id: post.id,
+    title: post.title || "",
+    excerpt,
+    anonymous: Boolean(post.anonymous),
+    author: post.author
+      ? {
+          username: post.author.username,
+          profile_name: post.author.profile_name,
+          verified: Boolean(post.author.verified),
+          profile_theme: post.author.profile_theme || null,
+        }
+      : null,
+    time: post.time || "",
+    views: post.views || 0,
+    comments: post.comments ?? 0,
+    vote_score: getVoteScore(post),
+    like_count: getLikeCount(post),
+    post_kind: getPostKind(post),
+    image_urls: firstImage ? [firstImage] : [],
+    cover_url: post.cover_url || null,
+    has_video: Boolean(post.has_video || post.video_urls?.length),
+    has_document: Boolean(post.has_document || post.document_urls?.length),
+    hidden_from_latest: Boolean(post.hidden_from_latest),
+  };
+}
+
+export function slimMainCategory(category) {
+  if (!category) return category;
+  return {
+    id: category.id,
+    name: category.name,
+    slug: category.slug,
+    subforums: (category.subforums || []).map((sub) => ({
+      id: sub.id,
+      name: sub.name,
+      slug: sub.slug,
+      topics_count: sub.topics_count,
+      latest_topic: sub.latest_topic?.created_at
+        ? { created_at: sub.latest_topic.created_at }
+        : null,
+    })),
+  };
 }
 
 // Pick the most engaged posts out of a pool of recent ones, preferring

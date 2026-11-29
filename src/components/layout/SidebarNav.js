@@ -101,7 +101,7 @@ export default function SidebarNav({ items = MAIN_NAV_ITEMS, activeKey, onNaviga
     const LinkComp = it.isExternal ? "a" : Link;
     const linkProps = it.isExternal
       ? { href: it.href, target: "_blank", rel: "noopener noreferrer" }
-      : { href: it.href };
+      : { href: it.href, prefetch: false };
     const handleClick = (e) => {
       if (it.onClick) it.onClick(e);
       else if (it.key === "saved") return handleSavedClick(e);
@@ -185,7 +185,7 @@ export default function SidebarNav({ items = MAIN_NAV_ITEMS, activeKey, onNaviga
                   {link.label}
                 </a>
               ) : (
-                <Link key={link.href} href={link.href} onClick={onNavigate} className="hover:text-primary-600 dark:hover:text-white">
+                <Link key={link.href} href={link.href} prefetch={false} onClick={onNavigate} className="hover:text-primary-600 dark:hover:text-white">
                   {link.label}
                 </Link>
               )

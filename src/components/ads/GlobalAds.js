@@ -61,19 +61,19 @@ export default function GlobalAds() {
             async
             src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3425905751761094"
             crossOrigin="anonymous"
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
           <Script
             id="adsense"
             async
             src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9033651898132595"
             crossOrigin="anonymous"
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
           {/* SocialBar Ad */}
           <Script
             src="https://bicea.org/14/7340e87d9ddbe42b3695cd5cd119ca77"
-            strategy="afterInteractive"
+            strategy="lazyOnload"
             data-cfasync="false"
           />
         </>

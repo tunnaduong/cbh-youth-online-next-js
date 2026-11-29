@@ -25,13 +25,15 @@ function FeaturedCard({ post }) {
   const url = getPostUrl(post);
   const kind = getPostKind(post);
   const cover = post.image_urls?.[0] || post.cover_url;
-  const title = post.title || htmlToText(post.content).slice(0, 90) || "(Chưa có tiêu đề)";
-  const PlaceholderIcon = post.video_urls?.length ? Video : FileText;
+  const fallbackText = post.excerpt ?? htmlToText(post.content);
+  const title = post.title || fallbackText.slice(0, 90) || "(Chưa có tiêu đề)";
+  const PlaceholderIcon = post.has_video || post.video_urls?.length ? Video : FileText;
 
   return (
     <article className="group flex w-[240px] shrink-0 flex-col sm:w-auto">
       <Link
         href={url}
+        prefetch={false}
         className="relative block aspect-[16/10] overflow-hidden rounded-xl bg-primary-50 dark:bg-neutral-700"
       >
         {cover ? (
@@ -39,6 +41,7 @@ function FeaturedCard({ post }) {
             src={cover}
             alt={`Ảnh minh họa: ${title}`}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
@@ -57,6 +60,7 @@ function FeaturedCard({ post }) {
 
       <Link
         href={url}
+        prefetch={false}
         className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug text-gray-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-[#86dc7c]"
       >
         {title}

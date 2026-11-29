@@ -1,16 +1,21 @@
 import { getServer } from "@/utils/serverFetch";
 import HomeLayout from "@/layouts/HomeLayout";
 import HomeClient from "@/components/home/HomeClient";
+import {
+  pickFeaturedPosts,
+  slimHomePost,
+  slimMainCategory,
+} from "@/components/home/homeUtils";
 import { applyOnPageSeoMetadata } from "@/utils/seo";
 import { getOnPageSeo } from "@/data/onPageSeo";
 
 // Force dynamic rendering to avoid SSG issues with window/browser APIs
 export const dynamic = "force-dynamic";
 
-// Server-side data fetching
+// Server-side data fetching (public categories/stats can be revalidated briefly)
 async function getHomeDataServer(sort = "latest") {
   try {
-    const data = await getServer(`/v1.0/home?sort=${sort}`);
+    const data = await getServer(`/v1.0/home?sort=${sort}`, { revalidate: 60 });
     return data;
   } catch (error) {
     console.error("Error fetching home data:", error);
@@ -27,9 +32,12 @@ async function getHomeDataServer(sort = "latest") {
 // latestPosts, so a brand-new post shows up immediately even on the very
 // first server-rendered load of the page. Guests get the same ordering
 // (the feed endpoint falls back to the public topic list).
-async function getLatestFeedPageServer(page) {
+async function getLatestFeedPageServer(page, options = {}) {
   try {
-    const data = await getServer(`/v1.0/topics/feed?mode=latest&page=${page}`);
+    const data = await getServer(
+      `/v1.0/topics/feed?mode=latest&page=${page}`,
+      options
+    );
     return {
       posts: data?.data || [],
       hasMore: Number(data?.current_page) < Number(data?.last_page),
@@ -77,22 +85,29 @@ export default async function Home() {
   const [homeData, firstPage, secondPage] = await Promise.all([
     getHomeDataServer("latest"),
     getLatestFeedPageServer(1),
-    getLatestFeedPageServer(2),
+    getLatestFeedPageServer(2, { revalidate: 30 }),
   ]);
 
+  const slimFirstPosts = firstPage.posts.map(slimHomePost);
+  const slimSecondPosts = secondPage.posts.map(slimHomePost);
+  const featuredPosts = pickFeaturedPosts([...slimFirstPosts, ...slimSecondPosts]);
+
   const initialFeed = {
-    posts: firstPage.posts,
+    posts: slimFirstPosts,
     hasMore: firstPage.hasMore,
-    nextPosts: firstPage.hasMore && secondPage.posts.length > 0 ? secondPage : null,
+    nextPosts:
+      firstPage.hasMore && slimSecondPosts.length > 0
+        ? { posts: slimSecondPosts, hasMore: secondPage.hasMore }
+        : null,
   };
 
   return (
     <HomeLayout activeNav="home" showRightSidebar={false}>
       <HomeClient
-        initialMainCategories={homeData.mainCategories || []}
+        initialMainCategories={(homeData.mainCategories || []).map(slimMainCategory)}
         initialStats={homeData.stats || null}
         initialFeed={initialFeed}
-        featuredPool={[...firstPage.posts, ...secondPage.posts]}
+        initialFeaturedPosts={featuredPosts}
       />
     </HomeLayout>
   );

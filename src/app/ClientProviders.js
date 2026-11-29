@@ -13,13 +13,19 @@ import { App } from "antd";
 import { trackOnlineUser } from "@/app/Api";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import UpdateNotification from "@/components/UpdateNotification";
 import AppBanner from "@/components/AppBanner";
-import AdBlockerModal from "@/components/ads/AdBlockerModal";
 import MaintenanceGuard from "@/components/maintenance/MaintenanceGuard";
-import LoginApprovalPrompt from "@/components/LoginApprovalPrompt";
 import dynamic from "next/dynamic";
 
+const AdBlockerModal = dynamic(() => import("@/components/ads/AdBlockerModal"), {
+  ssr: false,
+});
+const UpdateNotification = dynamic(() => import("@/components/UpdateNotification"), {
+  ssr: false,
+});
+const LoginApprovalPrompt = dynamic(() => import("@/components/LoginApprovalPrompt"), {
+  ssr: false,
+});
 const IncomingCallModal = dynamic(() => import("@/components/call/IncomingCallModal"), {
   ssr: false,
 });
@@ -50,15 +56,15 @@ export default function ClientProviders({ children }) {
     }
   }, []); // Only run once on mount
 
-  // Track online user on initial load and every route change
+  // Track online user on initial load and every route change (deferred so it
+  // doesn't compete with initial hydration / critical data requests)
   useEffect(() => {
-    trackOnlineUser()
-      .then((response) => {
-        console.log("Online user tracked for route:", pathname, response);
-      })
-      .catch((error) => {
+    const timer = setTimeout(() => {
+      trackOnlineUser().catch((error) => {
         console.error("Failed to track online user:", error);
       });
+    }, 1000);
+    return () => clearTimeout(timer);
   }, [pathname]); // Re-run whenever pathname changes
 
   return (

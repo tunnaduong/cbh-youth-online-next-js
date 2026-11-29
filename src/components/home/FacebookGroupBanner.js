@@ -16,27 +16,28 @@ function FacebookLogo({ className = "" }) {
 }
 
 export default function FacebookGroupBanner() {
-  // Hidden until mounted so the server render matches and a dismissed banner never flashes.
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(DISMISS_KEY) === "1") return;
+      if (localStorage.getItem(DISMISS_KEY) === "1") {
+        setDismissed(true);
+      }
     } catch {}
-    setVisible(true);
   }, []);
 
   const dismiss = () => {
-    setVisible(false);
+    setDismissed(true);
     try {
       localStorage.setItem(DISMISS_KEY, "1");
+      document.documentElement.classList.add("fb-banner-dismissed");
     } catch {}
   };
 
-  if (!visible) return null;
+  if (dismissed) return null;
 
   return (
-    <HomeCard className="p-2 sm:p-2.5">
+    <HomeCard className="fb-group-banner p-2 sm:p-2.5">
       <div className="relative flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 py-3 pl-3 pr-11 dark:border-neutral-600 dark:bg-neutral-800 sm:gap-4 sm:py-3.5 sm:pl-3.5">
         <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[#1877F2] text-white sm:h-12 sm:w-12">
           <FacebookLogo className="h-7 w-7" />

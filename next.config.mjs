@@ -12,6 +12,7 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: version,
   },
   experimental: {
+    optimizePackageImports: ["lucide-react", "antd", "react-icons"],
     // The share-card routes read the fonts and the logo from disk.
     outputFileTracingIncludes: {
       "/api/og/**/*": [
@@ -20,7 +21,14 @@ const nextConfig = {
       ],
     },
   },
+  modularizeImports: {
+    "react-ionicons": {
+      transform: "react-ionicons/lib/{{member}}",
+      preventFullImport: true,
+    },
+  },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

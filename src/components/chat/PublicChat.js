@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { compressMediaForUpload } from "@/utils/mediaCompression";
 import { useAuthContext } from "@/contexts/Support";
@@ -13,9 +14,6 @@ import {
 } from "@/app/Api";
 import MessageInput from "./MessageInput";
 import ParticipantsList from "./ParticipantsList";
-import ChatMediaLightbox from "./ChatMediaLightbox";
-import ForwardMessageModal from "./ForwardMessageModal";
-import ChatGalleryModal from "./ChatGalleryModal";
 import { Menu, FileText, Download, PlayCircle, Forward, CornerUpLeft, Undo2, Pencil, LayoutGrid } from "lucide-react";
 import MessageReactions from "./MessageReactions";
 import ReplyPreviewBubble from "./ReplyPreviewBubble";
@@ -24,6 +22,16 @@ import { Popover, message as antdMessage } from "antd";
 import { safeLinkHref } from "@/utils/externalLink";
 import { findPreviewableUrl } from "@/utils/linkPreview";
 import LinkPreviewCard from "@/components/ui/LinkPreviewCard";
+
+const ChatMediaLightbox = dynamic(() => import("./ChatMediaLightbox"), {
+  ssr: false,
+});
+const ForwardMessageModal = dynamic(() => import("./ForwardMessageModal"), {
+  ssr: false,
+});
+const ChatGalleryModal = dynamic(() => import("./ChatGalleryModal"), {
+  ssr: false,
+});
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 const MENTION_RE = /(@[\w.-]+)/g;
@@ -272,8 +280,9 @@ export default function PublicChat() {
     loadMessages();
     loadParticipants();
 
-    // Poll for new messages every 5 seconds (reduced frequency to prevent duplicates)
+    // Poll for new messages every 5 seconds while the tab is visible
     const pollInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       loadMessages(1, true); // Always check page 1 for new messages
     }, 5000);
 
@@ -902,7 +911,9 @@ export default function PublicChat() {
         </div>
       </div>
 
-      <ChatGalleryModal isPublic show={showGallery} onClose={() => setShowGallery(false)} />
+      {showGallery && (
+        <ChatGalleryModal isPublic show={showGallery} onClose={() => setShowGallery(false)} />
+      )}
 
       {/* Main Chat Area */}
       <div className="flex flex-col lg:flex-row">
@@ -979,6 +990,8 @@ export default function PublicChat() {
                         <img
                           src={message.sender.avatar_url}
                           alt={senderName}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full rounded-full object-cover"
                         />
                       ) : (
@@ -1081,6 +1094,8 @@ export default function PublicChat() {
                           <img
                             src={resolveFileUrl(message.file_url)}
                             alt={message.content || "image"}
+                            loading="lazy"
+                            decoding="async"
                             className="media-loading w-full h-auto min-h-[80px] max-h-[300px] object-cover"
                           />
                         </div>
@@ -1262,15 +1277,19 @@ export default function PublicChat() {
         />
       </div>
 
-      <ChatMediaLightbox
-        media={lightboxMedia}
-        onClose={() => setLightboxMedia(null)}
-      />
+      {lightboxMedia && (
+        <ChatMediaLightbox
+          media={lightboxMedia}
+          onClose={() => setLightboxMedia(null)}
+        />
+      )}
 
-      <ForwardMessageModal
-        message={forwardingMessage}
-        onClose={() => setForwardingMessage(null)}
-      />
+      {forwardingMessage && (
+        <ForwardMessageModal
+          message={forwardingMessage}
+          onClose={() => setForwardingMessage(null)}
+        />
+      )}
 
     </div>
   );

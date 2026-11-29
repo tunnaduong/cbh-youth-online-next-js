@@ -42,15 +42,16 @@ const MODES = [
 
 function PostRow({ post, isAdmin, onToggleHide }) {
   const url = getPostUrl(post);
-  const text = htmlToText(post.content);
+  const text = post.excerpt ?? htmlToText(post.content);
   const title = post.title || text.slice(0, 100) || "(Chưa có tiêu đề)";
   const excerpt = post.title ? text : "";
   const thumbnail = post.image_urls?.[0] || post.cover_url;
-  const PlaceholderIcon = post.video_urls?.length
-    ? CirclePlay
-    : post.document_urls?.length
-      ? FileText
-      : MessagesSquare;
+  const PlaceholderIcon =
+    post.has_video || post.video_urls?.length
+      ? CirclePlay
+      : post.has_document || post.document_urls?.length
+        ? FileText
+        : MessagesSquare;
   const authorName = post.anonymous
     ? "Người dùng ẩn danh"
     : post.author?.profile_name || post.author?.username;
@@ -73,7 +74,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
       {post.anonymous ? (
         <UserAvatar anonymous size={40} />
       ) : (
-        <Link href={`/${post.author?.username}`} className="shrink-0">
+        <Link href={`/${post.author?.username}`} prefetch={false} className="shrink-0">
           <UserAvatar
             username={post.author?.username}
             name={authorName}
@@ -86,6 +87,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
       <div className="min-w-0 flex-1">
         <Link
           href={url}
+          prefetch={false}
           className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-gray-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-[#86dc7c]"
         >
           {title}
@@ -96,6 +98,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
           ) : (
             <Link
               href={`/${post.author?.username}`}
+              prefetch={false}
               className="inline-flex min-w-0 max-w-[160px] items-center font-medium text-primary-500 hover:underline dark:text-[#6bcf60] sm:max-w-[200px]"
             >
               <UserName
@@ -129,12 +132,14 @@ function PostRow({ post, isAdmin, onToggleHide }) {
       {thumbnail ? (
         <Link
           href={url}
+          prefetch={false}
           className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-gray-100 dark:bg-neutral-700 sm:h-[72px] sm:w-[96px]"
         >
           <img
             src={thumbnail}
             alt={`Ảnh minh họa: ${title}`}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         </Link>
@@ -142,6 +147,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
         // Same footprint as a thumbnail so the stats column lines up across rows.
         <Link
           href={url}
+          prefetch={false}
           aria-hidden="true"
           tabIndex={-1}
           className="hidden h-[72px] w-[96px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#EEF7EC] to-[#DCEFD8] text-primary-500/60 dark:from-[#2b3a2a] dark:to-[#1f2b1e] sm:flex"

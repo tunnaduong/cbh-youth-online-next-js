@@ -41,6 +41,7 @@ export default function TrendingTopics({ categories = [] }) {
           <Link
             key={topic.slug}
             href={topic.href}
+            prefetch={false}
             title={topic.name}
             className="shrink-0 rounded-lg bg-[#F3F5F3] px-3 py-1.5 text-[13px] text-gray-600 transition hover:bg-primary-50 hover:text-primary-600 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-[#2b3a2a] dark:hover:text-[#86dc7c]"
           >
