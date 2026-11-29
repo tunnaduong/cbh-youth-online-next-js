@@ -42,7 +42,7 @@ export const UserLink = ({ user, userId }) =>
  * `tableLayout="auto"` below keeps the table scrollable even if one slips in.
  */
 const ResourceTable = forwardRef(function ResourceTable(
-  { title, fetcher, columns, filters = [], extra, rowKey = "id", expandable, defaultFilters = {} },
+  { title, fetcher, columns, filters = [], extra, rowKey = "id", expandable, rowSelection, defaultFilters = {} },
   ref
 ) {
   const [rows, setRows] = useState([]);
@@ -142,6 +142,7 @@ const ResourceTable = forwardRef(function ResourceTable(
         dataSource={rows}
         columns={tableColumns}
         expandable={expandable}
+        rowSelection={rowSelection}
         tableLayout="auto"
         scroll={{ x: "max-content" }}
         pagination={{

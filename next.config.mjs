@@ -93,6 +93,17 @@ const nextConfig = {
         destination: "/explore/ranking",
         permanent: true,
       },
+      // Short alias for the confession form (easy to share on Facebook)
+      {
+        source: "/cfs",
+        destination: "/confession",
+        permanent: true,
+      },
+      {
+        source: "/confessions",
+        destination: "/confession",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

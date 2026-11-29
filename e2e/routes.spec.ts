@@ -10,6 +10,7 @@ const STATIC_ROUTES: string[] = [
   "/admin",
   "/admin/audit-logs",
   "/admin/comments",
+  "/admin/confessions",
   "/admin/deposits",
   "/admin/login",
   "/admin/messages",
@@ -30,6 +31,7 @@ const STATIC_ROUTES: string[] = [
   "/auth/set-token",
   "/chat",
   "/composer",
+  "/confession",
   "/contact",
   "/egg",
   "/explore",
@@ -73,6 +75,7 @@ const LEGACY_REDIRECTS: Array<[string, string]> = [
   ["/lookup/thpt", "/explore/lookup/thpt"],
   ["/lookup/grade-10", "/explore/lookup/grade-10"],
   ["/users/ranking", "/explore/ranking"],
+  ["/cfs", "/confession"],
 ];
 
 /**

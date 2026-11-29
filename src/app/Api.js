@@ -1126,3 +1126,17 @@ export const resetTimetable = () => Api.deleteRequest("/v1.0/timetable");
 // AI reads a timetable from text and/or a photo; returns { data, note } without saving.
 export const aiImportTimetable = (formData) =>
   Api.postFormDataRequest("/v1.0/timetable/ai-import", formData, { timeout: 90000, skipApiDown: true });
+
+// Anonymous confessions for CBH Youth Online Facebook page
+export const submitConfession = (formData) =>
+  Api.postFormDataRequest("/v1.0/confessions", formData);
+export const adminGetConfessions = (params) => Api.getRequest("/v1.0/admin/confessions", params);
+export const adminGetConfessionStats = () => Api.getRequest("/v1.0/admin/confessions/stats");
+export const adminUpdateConfession = (id, params) =>
+  Api.patchRequest(`/v1.0/admin/confessions/${id}`, params);
+export const adminApproveConfession = (id) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/approve`);
+export const adminMarkConfessionPosted = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/mark-posted`, params);
+export const adminDeleteConfession = (id) =>
+  Api.deleteRequest(`/v1.0/admin/confessions/${id}`);

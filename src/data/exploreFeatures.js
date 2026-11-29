@@ -30,6 +30,9 @@ import {
   CalendarOutline,
   BusinessOutline,
   BulbOutline,
+  MailOutline,
+  Mail,
+  HeartOutline,
 } from "react-ionicons";
 
 // Visual theme for each card on the Explore screen (mirrors the mobile app).
@@ -48,6 +51,17 @@ export const EXPLORE_FEATURES = [
     title: "Trang chủ",
     key: "home",
     href: "/explore",
+  },
+  {
+    icon: MailOutline,
+    sidebarIcon: Mail,
+    title: "CBH Confession",
+    key: "confession",
+    description: "Gửi tâm sự ẩn danh lên fanpage CBH Youth Online",
+    badgeIcon: Mail,
+    watermarkIcon: HeartOutline,
+    theme: theme("#E11D48", "#FFF1F2", "#FFE4E6", "#2B121B", "#4A1D2D"),
+    href: "/confession",
   },
   {
     icon: BookOutline,

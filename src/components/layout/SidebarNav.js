@@ -13,6 +13,7 @@ import {
   Gift,
   GraduationCap,
   House,
+  Mail,
   Moon,
   Newspaper,
   Rss,
@@ -28,6 +29,7 @@ import { isStaffRole } from "@/utils/roles";
 export const MAIN_NAV_ITEMS = [
   { key: "forum", href: "/", label: "Trang chủ", Icon: House },
   { key: "feed", href: "/feed", label: "Bảng tin", Icon: Rss },
+  { key: "confession", href: "/confession", label: "Confession", Icon: Mail, badge: "Mới" },
   { key: "explore", href: "/explore", label: "Khám phá", Icon: Compass },
   { key: "study", href: "/explore/study-materials", label: "Chợ tài liệu", Icon: BookOpen },
   { key: "universities", href: "/explore/universities", label: "Đại học", Icon: GraduationCap },

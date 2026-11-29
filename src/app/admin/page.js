@@ -25,6 +25,7 @@ const ITEM_META = {
   "/admin/reports": { pending: "pending_reports", caption: "chờ xử lý" },
   "/admin/violations": { pending: "pending_violations", caption: "chờ xử lý" },
   "/admin/moderation": { pending: "pending_moderation", caption: "chờ duyệt" },
+  "/admin/confessions": { pending: "pending_confessions", caption: "chờ duyệt" },
   "/admin/feedback": { pending: "new_feedback", caption: "góp ý mới" },
   "/admin/study-materials": { total: "study_materials", caption: "tài liệu" },
   "/admin/users": { total: "users", caption: "người dùng", sub: (o) => `${fmt(o.banned_users)} bị khóa` },
