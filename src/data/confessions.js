@@ -87,6 +87,7 @@ export const CATEGORY_MAP = Object.fromEntries(
 export const CONFESSION_STATUSES = {
   pending: { label: "Chờ duyệt", color: "gold" },
   approved: { label: "Đã duyệt (chờ đăng)", color: "blue" },
+  scheduled: { label: "Đã lên lịch FB", color: "purple" },
   posted: { label: "Đã đăng Facebook", color: "green" },
   rejected: { label: "Từ chối", color: "red" },
 };

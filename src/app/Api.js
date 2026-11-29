@@ -1134,8 +1134,14 @@ export const adminGetConfessions = (params) => Api.getRequest("/v1.0/admin/confe
 export const adminGetConfessionStats = () => Api.getRequest("/v1.0/admin/confessions/stats");
 export const adminUpdateConfession = (id, params) =>
   Api.patchRequest(`/v1.0/admin/confessions/${id}`, params);
-export const adminApproveConfession = (id) =>
-  Api.postRequest(`/v1.0/admin/confessions/${id}/approve`);
+export const adminApproveConfession = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/approve`, params);
+export const adminScheduleConfession = (id, params) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/schedule`, params);
+export const adminPublishConfessionToFacebook = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/publish-facebook`, params);
+export const adminPublishBatchConfessionsToFacebook = (params) =>
+  Api.postRequest("/v1.0/admin/confessions/publish-batch", params);
 export const adminMarkConfessionPosted = (id, params = {}) =>
   Api.postRequest(`/v1.0/admin/confessions/${id}/mark-posted`, params);
 export const adminDeleteConfession = (id) =>

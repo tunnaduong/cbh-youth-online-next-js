@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dayjs from "dayjs";
 import {
+  Alert,
   Button,
   Card,
   Checkbox,
   Col,
+  DatePicker,
   Image,
   Input,
   InputNumber,
   Modal,
   Popconfirm,
+  Radio,
   Row,
   Select,
   Space,
@@ -21,9 +25,12 @@ import {
 } from "antd";
 import {
   CheckOutlined,
+  ClockCircleOutlined,
   CopyOutlined,
   DownloadOutlined,
+  ExclamationCircleOutlined,
   ExportOutlined,
+  FacebookOutlined,
   SendOutlined,
 } from "@ant-design/icons";
 import ResourceTable, { fmtDate, errMsg } from "../_components/ResourceTable";
@@ -33,6 +40,8 @@ import {
   adminGetConfessions,
   adminGetConfessionStats,
   adminMarkConfessionPosted,
+  adminPublishBatchConfessionsToFacebook,
+  adminPublishConfessionToFacebook,
   adminUpdateConfession,
 } from "@/app/Api";
 import { toApiStorageUrl } from "@/utils/imageUpload";
@@ -62,6 +71,27 @@ function resolveImageUrl(url) {
   return toApiStorageUrl(url);
 }
 
+function getSchedulePresets() {
+  const now = dayjs();
+  const tonight = now.hour() < 20
+    ? now.hour(20).minute(0).second(0)
+    : now.add(1, "day").hour(20).minute(0).second(0);
+  const tomorrowMorning = now.add(1, "day").hour(8).minute(0).second(0);
+  // Next Sunday at 20:00 (matches the classic weekly Sunday confession batch).
+  const daysUntilSunday = (7 - now.day()) % 7;
+  let sunday = now.add(daysUntilSunday, "day").hour(20).minute(0).second(0);
+  if (!sunday.isAfter(now)) {
+    sunday = sunday.add(7, "day");
+  }
+
+  return [
+    { label: "+1 giờ", value: now.add(1, "hour").second(0) },
+    { label: tonight.isSame(now, "day") ? "Tối nay 20:00" : "Tối mai 20:00", value: tonight },
+    { label: "Sáng mai 08:00", value: tomorrowMorning },
+    { label: "Chủ nhật 20:00", value: sunday },
+  ];
+}
+
 async function copyTextToClipboard(text) {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
@@ -78,16 +108,222 @@ async function copyTextToClipboard(text) {
   document.body.removeChild(textarea);
 }
 
-function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
+/**
+ * Approve / Schedule modal: lets admins approve and either auto-publish to
+ * Facebook immediately, schedule for a future time, or approve for manual copy.
+ */
+function ApproveScheduleModal({
+  item,
+  initialMode,
+  facebookConfigured,
+  nextCfsNumber,
+  onClose,
+  onDone,
+}) {
+  const [mode, setMode] = useState("manual");
+  const [scheduledAt, setScheduledAt] = useState(null);
+  const [includeAlias, setIncludeAlias] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  const presets = useMemo(() => (item ? getSchedulePresets() : []), [item]);
+
+  useEffect(() => {
+    if (!item) return;
+    if (initialMode) {
+      setMode(initialMode);
+    } else {
+      setMode(facebookConfigured ? "now" : "manual");
+    }
+    setScheduledAt(
+      item.scheduled_at
+        ? dayjs(item.scheduled_at)
+        : dayjs().add(1, "hour").minute(0).second(0)
+    );
+    setIncludeAlias(true);
+  }, [item, initialMode, facebookConfigured]);
+
+  const handleConfirm = async () => {
+    if (!item) return;
+    if (mode === "schedule") {
+      if (!scheduledAt || !scheduledAt.isAfter(dayjs())) {
+        message.warning("Vui lòng chọn thời điểm lên lịch ở tương lai.");
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        publish_mode: mode,
+        include_alias: includeAlias,
+      };
+      if (mode === "schedule") {
+        payload.scheduled_at = scheduledAt.toISOString();
+      }
+
+      const res = await adminApproveConfession(item.id, payload);
+      const data = res?.data;
+      if (data?.publish_error) {
+        message.warning(data.message || "Đã duyệt nhưng đăng Facebook thất bại.");
+      } else {
+        message.success(data?.message || "Đã xử lý confession!");
+      }
+      onDone();
+      onClose();
+    } catch (err) {
+      const errors = err?.response?.data?.errors;
+      const first = errors && Object.values(errors)[0]?.[0];
+      message.error(first || errMsg(err, "Xử lý thất bại"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const okLabel =
+    mode === "now"
+      ? "Duyệt & Đăng Facebook ngay"
+      : mode === "schedule"
+        ? "Lưu lịch đăng Facebook"
+        : "Chỉ duyệt & cấp mã";
+
+  return (
+    <Modal
+      open={!!item}
+      title={
+        item
+          ? item.cfs_number
+            ? `Đăng / Lên lịch ${formatCfsTag(item.cfs_number)}`
+            : `Duyệt Confession #${item.id} (sẽ cấp ${formatCfsTag(nextCfsNumber || 1)})`
+          : ""
+      }
+      onCancel={() => !submitting && onClose()}
+      onOk={handleConfirm}
+      okText={okLabel}
+      cancelText="Hủy"
+      okButtonProps={{
+        loading: submitting,
+        icon:
+          mode === "now" ? (
+            <FacebookOutlined />
+          ) : mode === "schedule" ? (
+            <ClockCircleOutlined />
+          ) : (
+            <CheckOutlined />
+          ),
+      }}
+      width={560}
+      destroyOnClose
+    >
+      {item && (
+        <div className="flex flex-col gap-4">
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm dark:border-neutral-600 dark:bg-neutral-800">
+            <div className="line-clamp-4 whitespace-pre-wrap">{item.content}</div>
+            {item.image_urls?.length > 0 && (
+              <div className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                Đính kèm {item.image_urls.length} ảnh (sẽ tự động đăng kèm lên Facebook)
+              </div>
+            )}
+          </div>
+
+          {!facebookConfigured && (
+            <Alert
+              type="warning"
+              showIcon
+              message="Chưa cấu hình Facebook Page API trên máy chủ"
+              description="Thêm FACEBOOK_PAGE_ID và FACEBOOK_PAGE_ACCESS_TOKEN vào .env của API để bật đăng tự động & đăng theo lịch."
+            />
+          )}
+
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Chọn cách đăng lên fanpage Facebook
+            </div>
+            <Radio.Group
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+              className="flex flex-col gap-2.5"
+            >
+              <Radio value="now" disabled={!facebookConfigured}>
+                <span className="font-medium">Đăng ngay lên fanpage Facebook</span>
+                <div className="text-xs text-gray-500 dark:text-gray-400">
+                  Cấp mã #CBHCFS và tự động đăng bài (kèm ảnh nếu có) lên fanpage ngay lập tức.
+                </div>
+              </Radio>
+              <Radio value="schedule">
+                <span className="font-medium">Lên lịch đăng tự động</span>
+                <div className="text-xs text-gray-500 dark:text-gray-400">
+                  Cấp mã #CBHCFS và tự động đăng lên Facebook đúng ngày giờ đã chọn.
+                </div>
+              </Radio>
+              <Radio value="manual">
+                <span className="font-medium">Chỉ duyệt (copy đăng thủ công)</span>
+                <div className="text-xs text-gray-500 dark:text-gray-400">
+                  Cấp mã #CBHCFS để bạn tự copy hoặc gộp đăng nhiều bài cùng lúc.
+                </div>
+              </Radio>
+            </Radio.Group>
+          </div>
+
+          {mode === "schedule" && (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-neutral-600 dark:bg-neutral-800">
+              <label className="mb-1.5 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                Thời gian đăng tự động
+              </label>
+              <DatePicker
+                showTime={{ format: "HH:mm" }}
+                format="HH:mm DD/MM/YYYY"
+                className="w-full"
+                value={scheduledAt}
+                onChange={setScheduledAt}
+                disabledDate={(current) => current && current < dayjs().startOf("day")}
+                placeholder="Chọn ngày & giờ đăng"
+              />
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {presets.map((p) => (
+                  <Button
+                    key={p.label}
+                    size="small"
+                    onClick={() => setScheduledAt(p.value)}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {item.author_alias && mode !== "manual" && (
+            <Checkbox
+              checked={includeAlias}
+              onChange={(e) => setIncludeAlias(e.target.checked)}
+            >
+              Hiển thị bút danh &ldquo;{item.author_alias}&rdquo; trong bài đăng Facebook
+            </Checkbox>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function ReviewModal({
+  item,
+  nextCfsNumber,
+  facebookConfigured,
+  onClose,
+  onSaved,
+}) {
   const [status, setStatus] = useState("approved");
   const [category, setCategory] = useState("confession");
   const [cfsNumber, setCfsNumber] = useState(null);
   const [content, setContent] = useState("");
   const [authorAlias, setAuthorAlias] = useState("");
+  const [scheduledAt, setScheduledAt] = useState(null);
   const [facebookPostUrl, setFacebookPostUrl] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
   const [includeAlias, setIncludeAlias] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     if (item) {
@@ -96,6 +332,7 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
       setCfsNumber(item.cfs_number ?? null);
       setContent(item.content || "");
       setAuthorAlias(item.author_alias || "");
+      setScheduledAt(item.scheduled_at ? dayjs(item.scheduled_at) : null);
       setFacebookPostUrl(item.facebook_post_url || "");
       setAdminNotes(item.admin_notes || "");
       setIncludeAlias(true);
@@ -125,29 +362,41 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
     }
   };
 
+  const buildPayload = (overrideStatus = null) => {
+    const targetStatus = overrideStatus || status;
+    const payload = {
+      status: targetStatus,
+      category,
+      content: content.trim(),
+      author_alias: authorAlias.trim() || null,
+      admin_notes: adminNotes.trim() || null,
+      facebook_post_url: facebookPostUrl.trim() || null,
+      scheduled_at:
+        targetStatus === "scheduled" && scheduledAt
+          ? scheduledAt.toISOString()
+          : null,
+    };
+    if (cfsNumber != null) {
+      payload.cfs_number = Number(cfsNumber);
+    }
+    return payload;
+  };
+
   const save = async (overrideStatus = null) => {
     if (!item) return;
     if (!content.trim()) {
       message.warning("Nội dung confession không được để trống.");
       return;
     }
+    const targetStatus = overrideStatus || status;
+    if (targetStatus === "scheduled" && (!scheduledAt || !scheduledAt.isAfter(dayjs()))) {
+      message.warning("Vui lòng chọn thời gian lên lịch ở tương lai.");
+      return;
+    }
 
     setSaving(true);
     try {
-      const targetStatus = overrideStatus || status;
-      const payload = {
-        status: targetStatus,
-        category,
-        content: content.trim(),
-        author_alias: authorAlias.trim() || null,
-        admin_notes: adminNotes.trim() || null,
-        facebook_post_url: facebookPostUrl.trim() || null,
-      };
-      if (cfsNumber != null) {
-        payload.cfs_number = Number(cfsNumber);
-      }
-
-      const res = await adminUpdateConfession(item.id, payload);
+      const res = await adminUpdateConfession(item.id, buildPayload(overrideStatus));
       const updated = res?.data?.confession;
       message.success(
         updated?.cfs_number
@@ -165,6 +414,39 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
     }
   };
 
+  const saveAndPublishFacebook = async () => {
+    if (!item) return;
+    if (!content.trim()) {
+      message.warning("Nội dung confession không được để trống.");
+      return;
+    }
+
+    setPublishing(true);
+    try {
+      // Save any edits first so the published post reflects the latest text/category/number.
+      await adminUpdateConfession(item.id, buildPayload("approved"));
+      const res = await adminPublishConfessionToFacebook(item.id, {
+        include_alias: includeAlias,
+      });
+      const data = res?.data;
+      if (data?.publish_error) {
+        message.warning(data.message || "Đăng Facebook thất bại.");
+      } else {
+        message.success(data?.message || "Đã đăng lên fanpage Facebook!");
+      }
+      onSaved();
+      onClose();
+    } catch (err) {
+      const errors = err?.response?.data?.errors;
+      const first = errors && Object.values(errors)[0]?.[0];
+      message.error(first || errMsg(err, "Đăng Facebook thất bại"));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const busy = saving || publishing;
+
   return (
     <Modal
       open={!!item}
@@ -175,27 +457,40 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
             : `Confession #${item.id} (Chưa cấp mã)`
           : ""
       }
-      onCancel={() => !saving && onClose()}
+      onCancel={() => !busy && onClose()}
       width={720}
       destroyOnClose
       footer={[
-        <Button key="cancel" disabled={saving} onClick={onClose}>
+        <Button key="cancel" disabled={busy} onClick={onClose}>
           Đóng
         </Button>,
         item?.status !== "posted" && (
           <Button
-            key="posted"
+            key="mark-posted"
             icon={<SendOutlined />}
             loading={saving}
+            disabled={publishing}
             onClick={() => save("posted")}
           >
-            Lưu & Đánh dấu đã đăng FB
+            Đánh dấu đã đăng thủ công
+          </Button>
+        ),
+        item?.status !== "posted" && facebookConfigured && (
+          <Button
+            key="fb-publish"
+            icon={<FacebookOutlined />}
+            loading={publishing}
+            disabled={saving}
+            onClick={saveAndPublishFacebook}
+          >
+            Lưu & Đăng Facebook ngay
           </Button>
         ),
         <Button
           key="save"
           type="primary"
           loading={saving}
+          disabled={publishing}
           onClick={() => save()}
         >
           Lưu thay đổi
@@ -204,6 +499,15 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
     >
       {item && (
         <div className="flex flex-col gap-4">
+          {item.publish_error && (
+            <Alert
+              type="error"
+              showIcon
+              message={`Lỗi tự động đăng Facebook (lần thử: ${item.publish_attempts ?? 0})`}
+              description={item.publish_error}
+            />
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
@@ -241,6 +545,23 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
             </div>
           </div>
 
+          {status === "scheduled" && (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-neutral-600 dark:bg-neutral-800">
+              <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                Thời gian tự động đăng lên Facebook
+              </label>
+              <DatePicker
+                showTime={{ format: "HH:mm" }}
+                format="HH:mm DD/MM/YYYY"
+                className="w-full"
+                value={scheduledAt}
+                onChange={setScheduledAt}
+                disabledDate={(current) => current && current < dayjs().startOf("day")}
+                placeholder="Chọn ngày & giờ đăng"
+              />
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
               Nội dung confession (có thể biên tập lại lỗi chính tả / ẩn tên nhạy cảm)
@@ -268,7 +589,7 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
-                Link bài đăng Facebook (tùy chọn)
+                Link bài đăng Facebook (tự điền khi đăng tự động)
               </label>
               <Input
                 value={facebookPostUrl}
@@ -281,7 +602,7 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
           {item.image_urls?.length > 0 && (
             <div>
               <div className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-                Ảnh đính kèm ({item.image_urls.length}) — bấm ảnh để xem lớn hoặc tải về đăng Facebook
+                Ảnh đính kèm ({item.image_urls.length}) — tự động đăng kèm khi dùng API Facebook
               </div>
               <Image.PreviewGroup>
                 <Space wrap size="middle">
@@ -359,6 +680,7 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
                 {item.reviewer?.username ? ` bởi ${item.reviewer.username}` : ""}
               </span>
             )}
+            {item.scheduled_at && <span>Lịch đăng: {fmtDate(item.scheduled_at)}</span>}
             {item.posted_at && <span>Đăng FB lúc: {fmtDate(item.posted_at)}</span>}
           </div>
         </div>
@@ -367,9 +689,16 @@ function ReviewModal({ item, nextCfsNumber, onClose, onSaved }) {
   );
 }
 
-function BatchCopyModal({ open, items, onClose, onMarkedPosted }) {
+function BatchCopyModal({
+  open,
+  items,
+  facebookConfigured,
+  onClose,
+  onDone,
+}) {
   const [includeAlias, setIncludeAlias] = useState(true);
   const [marking, setMarking] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const sortedItems = useMemo(() => {
     return [...(items || [])].sort((a, b) => {
@@ -404,7 +733,7 @@ function BatchCopyModal({ open, items, onClose, onMarkedPosted }) {
         }
       }
       message.success(`Đã đánh dấu ${sortedItems.length} confession là Đã đăng Facebook.`);
-      onMarkedPosted();
+      onDone();
       onClose();
     } catch (err) {
       message.error(errMsg(err, "Có lỗi khi cập nhật trạng thái."));
@@ -413,33 +742,67 @@ function BatchCopyModal({ open, items, onClose, onMarkedPosted }) {
     }
   };
 
+  const handlePublishBatch = async () => {
+    setPublishing(true);
+    try {
+      const res = await adminPublishBatchConfessionsToFacebook({
+        ids: sortedItems.map((it) => it.id),
+        include_alias: includeAlias,
+      });
+      message.success(
+        res?.data?.message || `Đã đăng gộp ${sortedItems.length} confession lên Facebook!`
+      );
+      onDone();
+      onClose();
+    } catch (err) {
+      message.error(errMsg(err, "Đăng gộp lên Facebook thất bại."));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const busy = marking || publishing;
+
   return (
     <Modal
       open={open}
-      title={`Copy bài tổng hợp (${sortedItems.length} confession)`}
-      onCancel={() => !marking && onClose()}
+      title={`Bài tổng hợp (${sortedItems.length} confession)`}
+      onCancel={() => !busy && onClose()}
       width={720}
       footer={[
-        <Button key="close" disabled={marking} onClick={onClose}>
+        <Button key="close" disabled={busy} onClick={onClose}>
           Đóng
         </Button>,
         <Button
           key="mark-posted"
           icon={<SendOutlined />}
           loading={marking}
+          disabled={publishing}
           onClick={handleMarkAllPosted}
         >
-          Đánh dấu tất cả đã đăng FB
+          Đánh dấu đã đăng thủ công
         </Button>,
-        <Button key="copy" type="primary" icon={<CopyOutlined />} onClick={handleCopy}>
+        <Button key="copy" icon={<CopyOutlined />} disabled={busy} onClick={handleCopy}>
           Copy nội dung
         </Button>,
+        facebookConfigured && (
+          <Button
+            key="publish-batch"
+            type="primary"
+            icon={<FacebookOutlined />}
+            loading={publishing}
+            disabled={marking}
+            onClick={handlePublishBatch}
+          >
+            Đăng gộp lên Facebook ngay
+          </Button>
+        ),
       ]}
     >
       <div className="flex flex-col gap-3">
         {unnumberedCount > 0 && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-            Có {unnumberedCount} bài chưa được duyệt nên chưa có mã #CBHCFS (hiện là #CBHCFS?). Bạn nên bấm &ldquo;Duyệt&rdquo; trước để cấp số thứ tự tự động, hoặc bấm &ldquo;Đánh dấu tất cả đã đăng FB&rdquo; sau khi đăng.
+            Có {unnumberedCount} bài chưa được duyệt nên chưa có mã #CBHCFS (hiện là #CBHCFS?). Nếu dùng &ldquo;Đăng gộp lên Facebook ngay&rdquo;, hệ thống sẽ tự động cấp số trước khi đăng.
           </div>
         )}
         <div className="flex items-center justify-between">
@@ -473,10 +836,13 @@ export default function AdminConfessionsPage() {
   const tableRef = useRef();
   const [stats, setStats] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [approveTarget, setApproveTarget] = useState(null); // { item, mode }
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [selectedRows, setSelectedRows] = useState([]);
   const [batchOpen, setBatchOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
+
+  const facebookConfigured = Boolean(stats?.facebook_configured);
 
   const loadStats = () =>
     adminGetConfessionStats()
@@ -494,19 +860,19 @@ export default function AdminConfessionsPage() {
     setSelectedRows([]);
   };
 
-  const handleQuickApprove = async (record) => {
+  const handlePublishNow = async (record) => {
     setBusyId(record.id);
     try {
-      const res = await adminApproveConfession(record.id);
-      const updated = res?.data?.confession;
-      message.success(
-        updated?.cfs_number
-          ? `Đã duyệt & cấp mã ${formatCfsTag(updated.cfs_number)}`
-          : "Đã duyệt confession"
-      );
+      const res = await adminPublishConfessionToFacebook(record.id);
+      const data = res?.data;
+      if (data?.publish_error) {
+        message.warning(data.message || "Đăng Facebook thất bại.");
+      } else {
+        message.success(data?.message || "Đã đăng lên fanpage Facebook!");
+      }
       reload();
     } catch (err) {
-      message.error(errMsg(err, "Duyệt thất bại"));
+      message.error(errMsg(err, "Đăng Facebook thất bại"));
     } finally {
       setBusyId(null);
     }
@@ -569,7 +935,7 @@ export default function AdminConfessionsPage() {
       render: (v, r) => (
         <button
           type="button"
-          className="max-w-[380px] text-left"
+          className="max-w-[360px] text-left"
           onClick={() => setSelectedItem(r)}
         >
           <div className="line-clamp-2 whitespace-pre-wrap text-sm">{v}</div>
@@ -584,10 +950,10 @@ export default function AdminConfessionsPage() {
     {
       title: "Người gửi",
       dataIndex: "author_alias",
-      width: 150,
+      width: 140,
       render: (v) =>
         v ? (
-          <span className="inline-block max-w-[140px] truncate" title={v}>
+          <span className="inline-block max-w-[130px] truncate" title={v}>
             {v}
           </span>
         ) : (
@@ -597,7 +963,7 @@ export default function AdminConfessionsPage() {
     {
       title: "Trạng thái",
       dataIndex: "status",
-      width: 165,
+      width: 180,
       render: (v, r) => {
         const meta = CONFESSION_STATUSES[v] || { label: v, color: "default" };
         return (
@@ -605,6 +971,18 @@ export default function AdminConfessionsPage() {
             <Tag color={meta.color} className="w-fit">
               {meta.label}
             </Tag>
+            {v === "scheduled" && r.scheduled_at && (
+              <span className="text-[11px] text-purple-600 dark:text-purple-300">
+                <ClockCircleOutlined /> {dayjs(r.scheduled_at).format("HH:mm DD/MM/YYYY")}
+              </span>
+            )}
+            {r.publish_error && (
+              <Tooltip title={r.publish_error}>
+                <span className="cursor-help text-[11px] text-red-500">
+                  <ExclamationCircleOutlined /> Lỗi đăng FB (bấm Xem)
+                </span>
+              </Tooltip>
+            )}
             {r.facebook_post_url && (
               <a
                 href={r.facebook_post_url}
@@ -619,7 +997,7 @@ export default function AdminConfessionsPage() {
         );
       },
     },
-    { title: "Gửi lúc", dataIndex: "created_at", render: fmtDate, width: 155 },
+    { title: "Gửi lúc", dataIndex: "created_at", render: fmtDate, width: 150 },
     {
       title: "",
       key: "actions",
@@ -627,22 +1005,47 @@ export default function AdminConfessionsPage() {
       render: (_, r) => (
         <Space size="small">
           {r.status === "pending" && (
-            <Tooltip title="Duyệt & cấp mã #CBHCFS tự động">
-              <Button
-                size="small"
-                type="primary"
-                icon={<CheckOutlined />}
-                loading={busyId === r.id}
-                onClick={() => handleQuickApprove(r)}
-              >
-                Duyệt
-              </Button>
-            </Tooltip>
+            <Button
+              size="small"
+              type="primary"
+              icon={<CheckOutlined />}
+              onClick={() => setApproveTarget({ item: r, mode: null })}
+            >
+              Duyệt
+            </Button>
+          )}
+          {(r.status === "approved" || r.status === "scheduled") && (
+            <>
+              {facebookConfigured && (
+                <Popconfirm
+                  title={`Đăng ngay ${formatCfsTag(r.cfs_number)} lên fanpage Facebook?`}
+                  okText="Đăng ngay"
+                  cancelText="Hủy"
+                  onConfirm={() => handlePublishNow(r)}
+                >
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<FacebookOutlined />}
+                    loading={busyId === r.id}
+                  >
+                    Đăng FB
+                  </Button>
+                </Popconfirm>
+              )}
+              <Tooltip title={r.status === "scheduled" ? "Đổi lịch đăng" : "Lên lịch đăng Facebook"}>
+                <Button
+                  size="small"
+                  icon={<ClockCircleOutlined />}
+                  onClick={() => setApproveTarget({ item: r, mode: "schedule" })}
+                >
+                  {r.status === "scheduled" ? "Đổi lịch" : "Lên lịch"}
+                </Button>
+              </Tooltip>
+            </>
           )}
           <Tooltip title="Copy nội dung định dạng sẵn để đăng Facebook">
-            <Button size="small" icon={<CopyOutlined />} onClick={() => handleQuickCopy(r)}>
-              Copy
-            </Button>
+            <Button size="small" icon={<CopyOutlined />} onClick={() => handleQuickCopy(r)} />
           </Tooltip>
           <Button size="small" onClick={() => setSelectedItem(r)}>
             Xem
@@ -666,7 +1069,24 @@ export default function AdminConfessionsPage() {
   return (
     <>
       {stats && (
-        <div className="mx-auto w-full max-w-[1280px] px-4 pt-6 sm:px-6">
+        <div className="mx-auto w-full max-w-[1280px] space-y-4 px-4 pt-6 sm:px-6">
+          {facebookConfigured ? (
+            <Alert
+              type="success"
+              showIcon
+              icon={<FacebookOutlined />}
+              message="Đã kết nối Facebook Page API — hỗ trợ duyệt đăng ngay & tự động đăng theo lịch"
+            />
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              icon={<FacebookOutlined />}
+              message="Đăng tự động lên Facebook Page chưa được kích hoạt"
+              description="Để bật tự động đăng khi duyệt và đăng theo lịch, hãy cấu hình FACEBOOK_PAGE_ID & FACEBOOK_PAGE_ACCESS_TOKEN trong .env của Laravel API và bật cron `php artisan schedule:run` mỗi phút."
+            />
+          )}
+
           <Row gutter={[16, 16]}>
             <Col xs={12} sm={8} md={4}>
               <Card size="small">
@@ -685,12 +1105,12 @@ export default function AdminConfessionsPage() {
             </Col>
             <Col xs={12} sm={8} md={4}>
               <Card size="small">
-                <Statistic title="Đã đăng FB" value={stats.by_status?.posted ?? 0} />
+                <Statistic title="Đã lên lịch" value={stats.by_status?.scheduled ?? 0} />
               </Card>
             </Col>
             <Col xs={12} sm={8} md={4}>
               <Card size="small">
-                <Statistic title="Từ chối" value={stats.by_status?.rejected ?? 0} />
+                <Statistic title="Đã đăng FB" value={stats.by_status?.posted ?? 0} />
               </Card>
             </Col>
             <Col xs={12} sm={8} md={4}>
@@ -715,10 +1135,12 @@ export default function AdminConfessionsPage() {
             {selectedRows.length > 0 && (
               <Button
                 type="primary"
-                icon={<CopyOutlined />}
+                icon={facebookConfigured ? <FacebookOutlined /> : <CopyOutlined />}
                 onClick={() => setBatchOpen(true)}
               >
-                Copy bài tổng hợp ({selectedRows.length})
+                {facebookConfigured
+                  ? `Đăng gộp / Copy (${selectedRows.length})`
+                  : `Copy bài tổng hợp (${selectedRows.length})`}
               </Button>
             )}
             <Button
@@ -752,9 +1174,19 @@ export default function AdminConfessionsPage() {
         defaultFilters={{ status: "pending" }}
       />
 
+      <ApproveScheduleModal
+        item={approveTarget?.item || null}
+        initialMode={approveTarget?.mode || null}
+        facebookConfigured={facebookConfigured}
+        nextCfsNumber={stats?.next_cfs_number || 1}
+        onClose={() => setApproveTarget(null)}
+        onDone={reload}
+      />
+
       <ReviewModal
         item={selectedItem}
         nextCfsNumber={stats?.next_cfs_number || 1}
+        facebookConfigured={facebookConfigured}
         onClose={() => setSelectedItem(null)}
         onSaved={reload}
       />
@@ -762,8 +1194,9 @@ export default function AdminConfessionsPage() {
       <BatchCopyModal
         open={batchOpen}
         items={selectedRows}
+        facebookConfigured={facebookConfigured}
         onClose={() => setBatchOpen(false)}
-        onMarkedPosted={reload}
+        onDone={reload}
       />
     </>
   );
