@@ -224,6 +224,7 @@ export default function AdminAdsPage() {
 
   return (
     <Card
+      className="min-w-0 max-w-full"
       title="Slot quảng cáo"
       extra={
         <Space>
@@ -248,14 +249,17 @@ export default function AdminAdsPage() {
         />
       </div>
 
-      <Table
-        rowKey="id"
-        columns={columns}
-        dataSource={filteredAds}
-        loading={loading}
-        scroll={{ x: 960 }}
-        pagination={false}
-      />
+      <div className="min-w-0 max-w-full w-full overflow-clip">
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={filteredAds}
+          loading={loading}
+          tableLayout="auto"
+          scroll={{ x: "max-content" }}
+          pagination={false}
+        />
+      </div>
 
       <Modal
         open={!!editing}
