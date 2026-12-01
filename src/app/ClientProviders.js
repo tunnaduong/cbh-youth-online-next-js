@@ -32,6 +32,9 @@ const IncomingCallModal = dynamic(() => import("@/components/call/IncomingCallMo
 const ActiveCallModal = dynamic(() => import("@/components/call/ActiveCallModal"), {
   ssr: false,
 });
+const DonateButton = dynamic(() => import("@/components/donate/DonateButton"), {
+  ssr: false,
+});
 const ChatWidget = dynamic(() => import("@/components/chat/ChatWidget"), {
   ssr: false,
 });
@@ -90,6 +93,7 @@ export default function ClientProviders({ children }) {
                         <AppBanner />
                         <AdBlockerModal />
                         <ChatWidget />
+                        <DonateButton />
                         <IncomingCallModal />
                         <ActiveCallModal />
                         <UpdateNotification />
