@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { isInApp } from "@/utils/appMode";
 
-export const LOCK_THRESHOLD = 6;
-export const NATIVE_PROBE_THRESHOLD = 12;
-export const AXIS_RATIO = 1.15;
+export const LOCK_THRESHOLD = 5;
+export const AXIS_RATIO = 1.1;
+export const MAX_VELOCITY = 3.5;
+export const STALE_MOVE_MS = 90;
+export const CLICK_SUPPRESS_MS = 350;
+export const ANDROID_CLASS = "admin-webview-touch-scroll";
 
 export const INTERACTIVE_SELECTOR =
   'input, textarea, select, [contenteditable="true"], .ant-slider';
@@ -25,6 +27,24 @@ export function decideScrollAxis(dx, dy, hasH, hasV) {
   if (hasH && absX > absY * AXIS_RATIO) return "x";
   if (hasV && absY > absX * AXIS_RATIO) return "y";
   return "other";
+}
+
+/**
+ * Compute anchored scroll position clamped to [0, maxScroll].
+ * Keeps anchor-relative float math across 90/120Hz fractional touch steps and
+ * re-anchors immediately when hitting 0 or maxScroll so reversing direction
+ * never hits a dead zone or gets locked at an edge.
+ */
+export function computeAnchoredScroll(anchorPos, anchorTouch, currentTouch, maxScroll) {
+  const safeMax = Math.max(0, maxScroll);
+  const raw = anchorPos - (currentTouch - anchorTouch);
+  if (raw <= 0) {
+    return { pos: 0, anchorPos: 0, anchorTouch: currentTouch };
+  }
+  if (raw >= safeMax) {
+    return { pos: safeMax, anchorPos: safeMax, anchorTouch: currentTouch };
+  }
+  return { pos: raw, anchorPos, anchorTouch };
 }
 
 /**
@@ -55,9 +75,10 @@ export function findHorizontalScrollTarget(
   let el = startEl;
   while (el && !isRootBoundary(el)) {
     if (el.scrollWidth > el.clientWidth + 1) {
-      const matchedSelector = typeof el.matches === "function" && el.matches(H_SCROLL_SELECTOR);
+      const matchedTable =
+        typeof el.matches === "function" && el.matches(".ant-table-content, .ant-table-body");
       const overflowX = getStyle(el)?.overflowX;
-      if (matchedSelector || overflowX === "auto" || overflowX === "scroll") {
+      if (matchedTable || overflowX === "auto" || overflowX === "scroll") {
         return el;
       }
     }
@@ -89,10 +110,10 @@ export function findVerticalScrollTarget(
 }
 
 /**
- * Self-detecting touch-scroll fallback for Android WebViews.
- * Lets native WebView scrolling run first; only takes over with direct
- * scrollLeft/scrollTop updates + momentum glide when the Android compositor
- * leaves an inner table or sidebar/drawer scroll position stuck past 12px.
+ * Anchor-based touch-scroll controller for Android WebViews in /admin.
+ * Claims horizontal table pans and vertical sidebar/drawer pans below Android's
+ * 8px touch slop with float anchor math and edge re-anchoring so swiping to
+ * maxScroll (or 0) never locks out reversing direction. iOS/desktop stay native.
  */
 export function useAdminWebViewTouchScroll() {
   useEffect(() => {
@@ -100,12 +121,14 @@ export function useAdminWebViewTouchScroll() {
 
     const hasTouch =
       "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
-    const shouldAttach =
-      hasTouch && (/Android/i.test(navigator.userAgent || "") || isInApp());
-    if (!shouldAttach) return;
+    const isAndroid = /Android/i.test(navigator.userAgent || "");
+    if (!hasTouch || !isAndroid) return;
+
+    document.documentElement.classList.add(ANDROID_CLASS);
 
     let state = null;
     let rafId = 0;
+    let suppressClickUntil = 0;
 
     const cancelMomentum = () => {
       if (rafId) {
@@ -115,7 +138,8 @@ export function useAdminWebViewTouchScroll() {
     };
 
     const startMomentum = (el, axis, initialVelocity) => {
-      let velocity = initialVelocity;
+      let velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, initialVelocity));
+      let virtualPos = axis === "x" ? el.scrollLeft : el.scrollTop;
       let lastTs = performance.now();
 
       const step = (now) => {
@@ -128,21 +152,39 @@ export function useAdminWebViewTouchScroll() {
           return;
         }
 
-        const prev = axis === "x" ? el.scrollLeft : el.scrollTop;
-        if (axis === "x") {
-          el.scrollLeft = prev + velocity * dt;
-        } else {
-          el.scrollTop = prev + velocity * dt;
-        }
-        const next = axis === "x" ? el.scrollLeft : el.scrollTop;
-        if (Math.abs(next - prev) < 0.25) {
+        const maxScroll = Math.max(
+          0,
+          axis === "x" ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight
+        );
+        virtualPos += velocity * dt;
+
+        if (virtualPos <= 0) {
+          if (axis === "x") el.scrollLeft = 0;
+          else el.scrollTop = 0;
           rafId = 0;
           return;
         }
+        if (virtualPos >= maxScroll) {
+          if (axis === "x") el.scrollLeft = maxScroll;
+          else el.scrollTop = maxScroll;
+          rafId = 0;
+          return;
+        }
+
+        if (axis === "x") el.scrollLeft = virtualPos;
+        else el.scrollTop = virtualPos;
         rafId = window.requestAnimationFrame(step);
       };
 
       rafId = window.requestAnimationFrame(step);
+    };
+
+    const onClickCapture = (e) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClickUntil = 0;
+      }
     };
 
     const onTouchStart = (e) => {
@@ -160,25 +202,26 @@ export function useAdminWebViewTouchScroll() {
       if (!hEl && !vEl) return;
 
       const touch = e.touches[0];
+      const now = performance.now();
       state = {
         hEl,
         vEl,
         startX: touch.clientX,
         startY: touch.clientY,
-        lastX: touch.clientX,
-        lastY: touch.clientY,
-        lastTime: performance.now(),
-        initialScrollLeft: hEl ? hEl.scrollLeft : 0,
-        initialScrollTop: vEl ? vEl.scrollTop : 0,
+        anchorPos: 0,
+        anchorTouch: 0,
+        lastTouch: 0,
+        lastTime: now,
+        lastMoveTime: now,
         axis: null,
-        nativeHandled: false,
-        manualMode: false,
+        active: false,
+        totalMoved: 0,
         velocity: 0,
       };
     };
 
     const onTouchMove = (e) => {
-      if (!state || state.nativeHandled || state.axis === "other") return;
+      if (!state || state.axis === "other") return;
       if (!e.touches || e.touches.length !== 1) {
         state = null;
         return;
@@ -187,84 +230,103 @@ export function useAdminWebViewTouchScroll() {
       const touch = e.touches[0];
       const dx = touch.clientX - state.startX;
       const dy = touch.clientY - state.startY;
+      const now = performance.now();
 
       if (!state.axis) {
         const decided = decideScrollAxis(dx, dy, !!state.hEl, !!state.vEl);
         if (!decided) return;
         state.axis = decided;
         if (decided === "other") return;
+
+        const isX = decided === "x";
+        const el = isX ? state.hEl : state.vEl;
+        if (!el) {
+          state.axis = "other";
+          return;
+        }
+        const currentTouch = isX ? touch.clientX : touch.clientY;
+        state.anchorPos = isX ? el.scrollLeft : el.scrollTop;
+        state.anchorTouch = currentTouch;
+        state.lastTouch = currentTouch;
+        state.lastTime = now;
+        state.lastMoveTime = now;
+        state.active = true;
       }
+
+      if (!state.active) return;
 
       const isX = state.axis === "x";
       const el = isX ? state.hEl : state.vEl;
-      if (!el) {
-        state.nativeHandled = true;
-        return;
-      }
+      if (!el) return;
 
-      const moved = isX ? dx : dy;
-      const initialPos = isX ? state.initialScrollLeft : state.initialScrollTop;
-      const currentPos = isX ? el.scrollLeft : el.scrollTop;
-      const scrollSize = isX ? el.scrollWidth : el.scrollHeight;
-      const clientSize = isX ? el.clientWidth : el.clientHeight;
-      const stepDelta = isX ? touch.clientX - state.lastX : touch.clientY - state.lastY;
-      const now = performance.now();
+      const currentTouch = isX ? touch.clientX : touch.clientY;
+      const maxScroll = Math.max(
+        0,
+        isX ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight
+      );
+      const prevPos = isX ? el.scrollLeft : el.scrollTop;
+      const next = computeAnchoredScroll(
+        state.anchorPos,
+        state.anchorTouch,
+        currentTouch,
+        maxScroll
+      );
 
-      if (!state.manualMode) {
-        // Native scroll moved the container — let the browser handle the gesture untouched.
-        if (Math.abs(currentPos - initialPos) > 1) {
-          state.nativeHandled = true;
-          return;
-        }
-        if (Math.abs(moved) < NATIVE_PROBE_THRESHOLD) {
-          state.lastX = touch.clientX;
-          state.lastY = touch.clientY;
-          state.lastTime = now;
-          return;
-        }
-        if (!canScrollInDirection(currentPos, scrollSize, clientSize, moved)) {
-          state.nativeHandled = true;
-          return;
-        }
-        state.manualMode = true;
-        const maxScroll = Math.max(0, scrollSize - clientSize);
-        const targetPos = Math.max(0, Math.min(maxScroll, initialPos - moved));
-        if (isX) el.scrollLeft = targetPos;
-        else el.scrollTop = targetPos;
-      } else {
-        if (isX) el.scrollLeft = currentPos - stepDelta;
-        else el.scrollTop = currentPos - stepDelta;
-      }
+      state.anchorPos = next.anchorPos;
+      state.anchorTouch = next.anchorTouch;
+
+      if (isX) el.scrollLeft = next.pos;
+      else el.scrollTop = next.pos;
+
+      state.totalMoved += Math.abs(next.pos - prevPos);
 
       if (e.cancelable) e.preventDefault();
 
-      const dt = Math.max(1, now - state.lastTime);
-      const instV = -stepDelta / dt;
-      state.velocity = state.velocity * 0.4 + instV * 0.6;
-      state.lastX = touch.clientX;
-      state.lastY = touch.clientY;
-      state.lastTime = now;
+      const dt = now - state.lastTime;
+      const step = currentTouch - state.lastTouch;
+      if (dt >= 4) {
+        const instV = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, -step / dt));
+        state.velocity = state.velocity * 0.35 + instV * 0.65;
+        state.lastTouch = currentTouch;
+        state.lastTime = now;
+      }
+      state.lastMoveTime = now;
     };
 
     const onTouchEnd = () => {
-      if (state?.manualMode && Math.abs(state.velocity) > 0.15) {
-        const el = state.axis === "x" ? state.hEl : state.vEl;
-        if (el) startMomentum(el, state.axis, state.velocity);
+      if (state?.active) {
+        if (state.totalMoved > 6) {
+          suppressClickUntil = performance.now() + CLICK_SUPPRESS_MS;
+        }
+        if (
+          performance.now() - state.lastMoveTime <= STALE_MOVE_MS &&
+          Math.abs(state.velocity) > 0.15
+        ) {
+          const el = state.axis === "x" ? state.hEl : state.vEl;
+          if (el) startMomentum(el, state.axis, state.velocity);
+        }
       }
       state = null;
     };
 
+    const onTouchCancel = () => {
+      state = null;
+    };
+
+    document.addEventListener("click", onClickCapture, true);
     document.addEventListener("touchstart", onTouchStart, { passive: true });
     document.addEventListener("touchmove", onTouchMove, { passive: false });
     document.addEventListener("touchend", onTouchEnd, { passive: true });
-    document.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    document.addEventListener("touchcancel", onTouchCancel, { passive: true });
 
     return () => {
       cancelMomentum();
+      document.documentElement.classList.remove(ANDROID_CLASS);
+      document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("touchstart", onTouchStart);
       document.removeEventListener("touchmove", onTouchMove);
       document.removeEventListener("touchend", onTouchEnd);
-      document.removeEventListener("touchcancel", onTouchEnd);
+      document.removeEventListener("touchcancel", onTouchCancel);
     };
   }, []);
 }
