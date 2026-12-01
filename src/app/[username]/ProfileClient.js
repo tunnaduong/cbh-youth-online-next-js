@@ -92,6 +92,8 @@ export default function ProfileClient({ initialProfile, activeTab, username }) {
       cover_photo_url: user.profile?.cover_photo_url || null,
       theme: user.profile?.theme || null,
       member_tier: user.member_tier || user.profile?.member_tier || null,
+      // "admin" → nhãn [QTV] cạnh tên.
+      role: user.role || user.profile?.role || null,
       points_milestones: user.points_milestones || user.profile?.points_milestones || [],
       stats: {
         posts: user.stats?.posts_count || user.stats?.posts || 0,
@@ -998,7 +1000,7 @@ export default function ProfileClient({ initialProfile, activeTab, username }) {
                         </svg>
                       </span>
                     )}
-                    <NameIcon theme={profile.theme} tier={profile.member_tier} className="text-xl" />
+                    <NameIcon theme={profile.theme} tier={profile.member_tier} admin={profile.role === "admin"} className="text-xl" />
                   </span>
                 </h1>
                 <p className={`text-sm ${mobileMutedTextClass}`}>
@@ -1152,6 +1154,7 @@ export default function ProfileClient({ initialProfile, activeTab, username }) {
                     verified={profile.verified == "1"}
                     badgeClassName="!text-xl ml-1"
                     tier={profile.member_tier}
+                    admin={profile.role === "admin"}
                   />
                 </h1>
                 <p className="max-w-full truncate text-sm text-gray-500 dark:text-gray-400">
@@ -1455,6 +1458,7 @@ export default function ProfileClient({ initialProfile, activeTab, username }) {
                       nameClassName="dark:text-neutral-300"
                       badgeClassName="!text-xl ml-1"
                       tier={profile.member_tier}
+                      admin={profile.role === "admin"}
                     />
                   </h1>
                   <p className="truncate text-sm text-gray-500 dark:text-gray-400">

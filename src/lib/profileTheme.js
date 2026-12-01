@@ -144,6 +144,15 @@ export function normalizeTheme(theme) {
 }
 
 /**
+ * Người dùng là quản trị viên (admin): API gửi `is_admin: true` trong
+ * `profile_theme` của tác giả. Đọc thẳng từ theme gốc, không qua
+ * `normalizeTheme` (cờ này không bao giờ được lưu cùng theme).
+ */
+export function isAdminTheme(theme) {
+  return !!theme && typeof theme === "object" && theme.is_admin === true;
+}
+
+/**
  * Glyph shown right after the user's name (Pro), or null. It always
  * comes from the API (`name_icon_emoji`).
  */
