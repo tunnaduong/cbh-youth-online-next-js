@@ -52,9 +52,12 @@ function loadScript() {
 }
 
 const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, ref) {
-  const [visible, setVisible] = useState(false);
+  const [forceAlways, setForceAlways] = useState(false);
+  // Kept separate from forceAlways so opening Cloudflare's interactive checkbox
+  // does not re-run the render effect and remove the active widget.
+  const [interactiveOpen, setInteractiveOpen] = useState(false);
   const [renderKey, setRenderKey] = useState(0);
-  const [scriptFailed, setScriptFailed] = useState(false);
+  const [widgetError, setWidgetError] = useState(null);
 
   const container = useRef(null);
   const widgetId = useRef(null);
@@ -77,8 +80,8 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
   const revealChallenge = useCallback(() => {
     token.current = null;
     status.current = "idle";
-    setScriptFailed(false);
-    setVisible(true);
+    setWidgetError(null);
+    setForceAlways(true);
     setRenderKey((k) => k + 1);
   }, []);
 
@@ -87,20 +90,31 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
     let cancelled = false;
     token.current = null;
     status.current = "idle";
-    setScriptFailed(false);
+    setWidgetError(null);
+
+    const handleWidgetFailure = (code, fallback) => {
+      status.current = "error";
+      settle(null);
+      if (!forceAlways) {
+        setForceAlways(true);
+      } else {
+        setWidgetError(code ? String(code) : fallback);
+      }
+    };
 
     loadScript()
       .then((turnstile) => {
         if (cancelled || !container.current || widgetId.current !== null) return;
         widgetId.current = turnstile.render(container.current, {
           sitekey: SITE_KEY,
-          appearance: visible ? "always" : "interaction-only",
+          appearance: forceAlways ? "always" : "interaction-only",
           theme: "auto",
           language: "vi",
           "refresh-expired": "auto",
-          "before-interactive-callback": () => setVisible(true),
+          "before-interactive-callback": () => setInteractiveOpen(true),
           callback: (value) => {
             status.current = "ready";
+            setWidgetError(null);
             settle(value);
             onVerifiedRef.current?.(value);
           },
@@ -108,29 +122,18 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
             token.current = null;
             status.current = "expired";
           },
-          // Reveal the visible checkbox when background verification cannot pass.
-          "timeout-callback": () => {
-            status.current = "error";
-            settle(null);
-            setVisible(true);
-          },
-          "error-callback": () => {
-            status.current = "error";
-            settle(null);
-            setVisible(true);
-          },
-          "unsupported-callback": () => {
-            status.current = "error";
-            settle(null);
-            setVisible(true);
-          },
+          // Reveal the visible checkbox when background verification cannot pass,
+          // or surface the error + reload button if already in visible mode.
+          "timeout-callback": () => handleWidgetFailure("timeout", "timeout"),
+          "error-callback": (code) => handleWidgetFailure(code, "error"),
+          "unsupported-callback": () => handleWidgetFailure("unsupported", "unsupported"),
         });
       })
       .catch(() => {
         if (!cancelled) {
           status.current = "error";
-          setScriptFailed(true);
-          setVisible(true);
+          setWidgetError("script");
+          setForceAlways(true);
           settle(null);
         }
       });
@@ -144,7 +147,7 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
       }
       widgetId.current = null;
     };
-  }, [visible, renderKey, settle]);
+  }, [forceAlways, renderKey, settle]);
 
   useImperativeHandle(
     ref,
@@ -158,8 +161,14 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
         if (!turnstileEnabled) return Promise.resolve(null);
         if (token.current) return Promise.resolve(token.current);
         if (status.current === "error") {
-          setVisible(true);
+          setForceAlways(true);
           return Promise.resolve(null);
+        }
+        if (status.current === "expired" && widgetId.current !== null && window.turnstile) {
+          status.current = "idle";
+          try {
+            window.turnstile.reset(widgetId.current);
+          } catch {}
         }
 
         return new Promise((resolve) => {
@@ -171,7 +180,7 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
           };
           waiters.current.push(finish);
           setTimeout(() => {
-            if (!done) setVisible(true);
+            if (!done) setForceAlways(true);
             finish(null);
           }, WAIT_MS);
         });
@@ -180,6 +189,7 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
       reset() {
         token.current = null;
         status.current = "idle";
+        setWidgetError(null);
         if (widgetId.current !== null && window.turnstile) {
           try {
             window.turnstile.reset(widgetId.current);
@@ -196,18 +206,29 @@ const Turnstile = forwardRef(function Turnstile({ className = "", onVerified }, 
 
   if (!turnstileEnabled) return null;
 
-  // Empty (no height) unless Cloudflare shows its checkbox or script fails to load.
+  const showErrorCode =
+    widgetError &&
+    widgetError !== "script" &&
+    widgetError !== "error" &&
+    widgetError !== "timeout" &&
+    widgetError !== "unsupported";
+
+  // Empty (no height) unless Cloudflare shows its checkbox or an error occurs.
   return (
     <div
       className={`flex flex-col items-center gap-2 ${
-        visible || scriptFailed ? "" : "empty:hidden"
+        forceAlways || interactiveOpen || widgetError ? "" : "empty:hidden"
       } ${className}`}
     >
       <div ref={container} className="flex justify-center empty:hidden" />
-      {scriptFailed && (
+      {widgetError && (
         <div className="flex flex-col items-center gap-1.5 text-center text-xs text-red-500 dark:text-red-400">
           <span>
-            Không tải được xác minh Cloudflare. Hãy kiểm tra mạng hoặc trình chặn quảng cáo.
+            {widgetError === "script"
+              ? "Không tải được xác minh Cloudflare. Hãy kiểm tra mạng hoặc trình chặn quảng cáo."
+              : `Xác minh Cloudflare gặp lỗi${
+                  showErrorCode ? ` (mã ${widgetError})` : ""
+                }. Hãy thử tải lại.`}
           </span>
           <button
             type="button"
