@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { IoIosAdd } from "react-icons/io";
 // import { router, usePage } from "@inertiajs/react"; // TODO: Replace with Next.js equivalent
-import CreateStoryModal from "../modals/CreateStoryModal";
 import { Drawer, message } from "antd";
-import { StoryViewer } from "./StoryViewer";
 import { useRouter } from "@bprogress/next/app";
 import { useAuthContext } from "@/contexts/Support";
 import { getStories } from "@/app/Api";
@@ -13,6 +12,14 @@ import StyledName from "@/components/profile/StyledName";
 import NameIcon from "@/components/profile/NameIcon";
 import AvatarFrame from "@/components/profile/AvatarFrame";
 import { getAvatarFrame } from "@/lib/profileTheme";
+
+const CreateStoryModal = dynamic(() => import("../modals/CreateStoryModal"), {
+  ssr: false,
+});
+const StoryViewer = dynamic(
+  () => import("./StoryViewer").then((mod) => mod.StoryViewer),
+  { ssr: false }
+);
 
 function StoriesSection() {
   const router = useRouter();
@@ -183,6 +190,8 @@ function StoriesSection() {
             ? `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${currentUser.username}/avatar`
             : "/images/story_user.jpg"
         }
+        loading="lazy"
+        decoding="async"
         className="object-cover w-full flex-1 h-[145px]"
         alt={currentUser ? "User avatar" : "Create story"}
       />
@@ -212,11 +221,13 @@ function StoriesSection() {
         </div>
 
         {/* Create Story Modal */}
-        <CreateStoryModal
-          open={createModalOpen}
-          onClose={() => setCreateModalOpen(false)}
-          onStoryCreated={handleStoryCreated}
-        />
+        {createModalOpen && (
+          <CreateStoryModal
+            open={createModalOpen}
+            onClose={() => setCreateModalOpen(false)}
+            onStoryCreated={handleStoryCreated}
+          />
+        )}
       </>
     );
   }
@@ -242,11 +253,13 @@ function StoriesSection() {
         </div>
 
         {/* Create Story Modal */}
-        <CreateStoryModal
-          open={createModalOpen}
-          onClose={() => setCreateModalOpen(false)}
-          onStoryCreated={handleStoryCreated}
-        />
+        {createModalOpen && (
+          <CreateStoryModal
+            open={createModalOpen}
+            onClose={() => setCreateModalOpen(false)}
+            onStoryCreated={handleStoryCreated}
+          />
+        )}
       </>
     );
   }
@@ -261,11 +274,13 @@ function StoriesSection() {
         </div>
 
         {/* Create Story Modal */}
-        <CreateStoryModal
-          open={createModalOpen}
-          onClose={() => setCreateModalOpen(false)}
-          onStoryCreated={handleStoryCreated}
-        />
+        {createModalOpen && (
+          <CreateStoryModal
+            open={createModalOpen}
+            onClose={() => setCreateModalOpen(false)}
+            onStoryCreated={handleStoryCreated}
+          />
+        )}
       </>
     );
   }
@@ -307,6 +322,8 @@ function StoriesSection() {
                 >
                   <img
                     src={`${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar`}
+                    loading="lazy"
+                    decoding="async"
                     className="rounded-full w-full h-full object-cover"
                     alt={userStories.name}
                   />
@@ -320,6 +337,8 @@ function StoriesSection() {
                 >
                   <img
                     src={`${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar`}
+                    loading="lazy"
+                    decoding="async"
                     className="rounded-full w-[25px] h-[25px]"
                     alt={userStories.name}
                   />
@@ -400,49 +419,52 @@ function StoriesSection() {
         })}
 
       {/* Create Story Modal */}
-      <CreateStoryModal
-        open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        onStoryCreated={handleStoryCreated}
-      />
-
-      <Drawer
-        open={viewerModalOpen}
-        onClose={() => setViewerModalOpen(false)}
-        width="100%"
-        height="100%"
-        placement="bottom"
-        styles={{
-          body: { padding: 0, height: "100dvh", overflow: "hidden" },
-          content: { background: "transparent", opacity: undefined, height: "100dvh" },
-          mask: { boxShadow: "none" },
-        }}
-        mask={false}
-        transitionName=""
-        destroyOnHidden={false}
-        closeIcon={null}
-        rootClassName="story-viewer-drawer"
-        rootStyle={!viewerModalOpen ? { display: "none" } : {}}
-      >
-        <StoryViewer
-          users={Array.isArray(storiesData) ? storiesData : []}
-          isOpen={viewerModalOpen}
-          onClose={() => setViewerModalOpen(false)}
-          selectedUserIndex={
-            selectedUserStories && Array.isArray(storiesData)
-              ? storiesData.findIndex(
-                  (user) => user.id === selectedUserStories.id
-                )
-              : 0
-          }
-          selectedStoryIndex={currentStoryIndex}
-          currentUser={currentUser}
-          onStoryDeleted={() => {
-            setViewerModalOpen(false);
-            fetchStories();
-          }}
+      {createModalOpen && (
+        <CreateStoryModal
+          open={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          onStoryCreated={handleStoryCreated}
         />
-      </Drawer>
+      )}
+
+      {viewerModalOpen && (
+        <Drawer
+          open={viewerModalOpen}
+          onClose={() => setViewerModalOpen(false)}
+          width="100%"
+          height="100%"
+          placement="bottom"
+          styles={{
+            body: { padding: 0, height: "100dvh", overflow: "hidden" },
+            content: { background: "transparent", opacity: undefined, height: "100dvh" },
+            mask: { boxShadow: "none" },
+          }}
+          mask={false}
+          transitionName=""
+          destroyOnHidden={false}
+          closeIcon={null}
+          rootClassName="story-viewer-drawer"
+        >
+          <StoryViewer
+            users={Array.isArray(storiesData) ? storiesData : []}
+            isOpen={viewerModalOpen}
+            onClose={() => setViewerModalOpen(false)}
+            selectedUserIndex={
+              selectedUserStories && Array.isArray(storiesData)
+                ? storiesData.findIndex(
+                    (user) => user.id === selectedUserStories.id
+                  )
+                : 0
+            }
+            selectedStoryIndex={currentStoryIndex}
+            currentUser={currentUser}
+            onStoryDeleted={() => {
+              setViewerModalOpen(false);
+              fetchStories();
+            }}
+          />
+        </Drawer>
+      )}
     </div>
   );
 }

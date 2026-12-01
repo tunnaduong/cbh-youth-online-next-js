@@ -864,9 +864,14 @@ export const adminUpdateFeedback = (id, params) => Api.patchRequest(`/v1.0/admin
 export const adminDeleteFeedback = (id) => Api.deleteRequest(`/v1.0/admin/feedback/${id}`);
 
 // App Configuration & Launcher Icon / OTA
+export const adminGetAds = () => Api.getRequest("/v1.0/admin/ads");
+export const adminCreateAd = (data) => Api.postRequest("/v1.0/admin/ads", data);
+export const adminUpdateAd = (id, data) => Api.putRequest(`/v1.0/admin/ads/${id}`, data);
+export const adminDeleteAd = (id) => Api.deleteRequest(`/v1.0/admin/ads/${id}`);
 export const getAppConfig = () => Api.getRequest("/v1.0/app/config");
 export const adminUpdateAppIcon = (params) => Api.postRequest("/v1.0/admin/app-icon", params);
 export const adminUpdateAppOta = (params) => Api.postRequest("/v1.0/admin/app-ota", params);
+export const adminToggleHideFromLatest = (topicId) => Api.putRequest(`/v1.0/admin/topics/${topicId}/hide-from-latest`);
 
 // Reports
 export const reportContent = (params) => {
@@ -1127,3 +1132,23 @@ export const resetTimetable = () => Api.deleteRequest("/v1.0/timetable");
 // AI reads a timetable from text and/or a photo; returns { data, note } without saving.
 export const aiImportTimetable = (formData) =>
   Api.postFormDataRequest("/v1.0/timetable/ai-import", formData, { timeout: 90000, skipApiDown: true });
+
+// Anonymous confessions for CBH Youth Online Facebook page
+export const submitConfession = (formData) =>
+  Api.postFormDataRequest("/v1.0/confessions", formData);
+export const adminGetConfessions = (params) => Api.getRequest("/v1.0/admin/confessions", params);
+export const adminGetConfessionStats = () => Api.getRequest("/v1.0/admin/confessions/stats");
+export const adminUpdateConfession = (id, params) =>
+  Api.patchRequest(`/v1.0/admin/confessions/${id}`, params);
+export const adminApproveConfession = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/approve`, params);
+export const adminScheduleConfession = (id, params) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/schedule`, params);
+export const adminPublishConfessionToFacebook = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/publish-facebook`, params);
+export const adminPublishBatchConfessionsToFacebook = (params) =>
+  Api.postRequest("/v1.0/admin/confessions/publish-batch", params);
+export const adminMarkConfessionPosted = (id, params = {}) =>
+  Api.postRequest(`/v1.0/admin/confessions/${id}/mark-posted`, params);
+export const adminDeleteConfession = (id) =>
+  Api.deleteRequest(`/v1.0/admin/confessions/${id}`);

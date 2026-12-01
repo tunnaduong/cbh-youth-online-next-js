@@ -25,12 +25,20 @@ async function fetchServer(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
+  const { revalidate, ...fetchOptions } = options;
+
   const config = {
-    ...options,
+    ...fetchOptions,
     headers,
-    // Server-side fetch should not cache by default for dynamic data
-    cache: options.cache || "no-store",
   };
+
+  // Authenticated requests must never be cached across users. Public requests
+  // may opt in to short Next.js Data Cache revalidation via `revalidate`.
+  if (!token && typeof revalidate === "number" && revalidate > 0) {
+    config.next = { ...(fetchOptions.next || {}), revalidate };
+  } else {
+    config.cache = fetchOptions.cache || "no-store";
+  }
 
   try {
     const response = await fetch(url, config);

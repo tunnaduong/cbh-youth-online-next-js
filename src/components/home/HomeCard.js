@@ -57,6 +57,7 @@ export function UserAvatar({ username, name, anonymous, src, size = 32, classNam
       alt={`Ảnh đại diện của ${name || username}`}
       style={style}
       loading="lazy"
+      decoding="async"
       className={`shrink-0 rounded-full border border-gray-100 bg-gray-200 object-cover dark:border-neutral-600 ${className}`}
     />
   );

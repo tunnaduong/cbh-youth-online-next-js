@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
 import {
@@ -26,6 +26,28 @@ export default function LinkPreviewCard({ url, compact = false, className = "" }
   const [preview, setPreview] = useState(() => getCachedLinkPreview(url));
   const [imageFailed, setImageFailed] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
+  const [inView, setInView] = useState(() => getCachedLinkPreview(url) !== undefined);
+  const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    if (inView) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [inView]);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +55,7 @@ export default function LinkPreviewCard({ url, compact = false, className = "" }
     setIconFailed(false);
     const cached = getCachedLinkPreview(url);
     setPreview(cached);
-    if (cached === undefined && url) {
+    if (cached === undefined && url && inView) {
       fetchLinkPreview(url).then((result) => {
         if (!cancelled) setPreview(result);
       });
@@ -41,9 +63,11 @@ export default function LinkPreviewCard({ url, compact = false, className = "" }
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, inView]);
 
-  if (!preview) return null;
+  if (!preview) {
+    return inView ? null : <span ref={sentinelRef} className="block h-px w-px" aria-hidden="true" />;
+  }
 
   const showImage = Boolean(preview.image) && !imageFailed;
   const internalPath = getInternalPath(url);

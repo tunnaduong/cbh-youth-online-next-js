@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   CreatePostProvider,
   useCreatePost,
@@ -7,11 +8,17 @@ import {
 import Navbar from "@/components/include/navbar";
 import Footer from "@/components/layout/Footer";
 import LeftSidebar from "@/components/layout/LeftSidebar";
-import RightSidebar from "@/components/layout/RightSidebar";
 import BottomCTA from "@/components/marketing/BottomCTA";
 import { useAuthContext } from "@/contexts/Support";
-import AppDownloadAdSlider from "@/components/ads/AppDownloadAdSlider";
 import { useState, useEffect } from "react";
+
+const RightSidebar = dynamic(() => import("@/components/layout/RightSidebar"), {
+  ssr: false,
+});
+const AppDownloadAdSlider = dynamic(
+  () => import("@/components/ads/AppDownloadAdSlider"),
+  { ssr: false }
+);
 
 function HomeLayoutContent({
   children,

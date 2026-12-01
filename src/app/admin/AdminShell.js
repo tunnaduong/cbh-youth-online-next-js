@@ -36,6 +36,7 @@ import {
   AlertOutlined,
   CloudSyncOutlined,
   PrinterOutlined,
+  MailOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content, Header } = Layout;
@@ -96,6 +97,7 @@ export const NAV_GROUPS = [
       { key: "/admin/reports", icon: <FlagOutlined />, label: "Báo cáo" },
       { key: "/admin/violations", icon: <AlertOutlined />, label: "Vi phạm HS & lớp" },
       { key: "/admin/moderation", icon: <RobotOutlined />, label: "Kiểm duyệt AI" },
+      { key: "/admin/confessions", icon: <MailOutlined />, label: "Confession" },
       { key: "/admin/feedback", icon: <BugOutlined />, label: "Góp ý & Báo lỗi" },
       { key: "/admin/study-materials", icon: <BookOutlined />, label: "Tài liệu học tập" },
       { key: "/admin/print-requests", icon: <PrinterOutlined />, label: "Yêu cầu in tài liệu" },
@@ -124,6 +126,7 @@ export const NAV_GROUPS = [
   {
     label: "HỆ THỐNG & APP",
     children: [
+      { key: "/admin/ads", icon: <AppstoreOutlined />, label: "Slot quảng cáo" },
       { key: "/admin/app-icon", icon: <AppstoreOutlined />, label: "Biểu tượng App" },
       { key: "/admin/app-ota", icon: <CloudSyncOutlined />, label: "Cập nhật OTA" },
     ],
@@ -437,7 +440,10 @@ export default function AdminShell({ children }) {
               </button>
             </Dropdown>
           </Header>
-          <Content style={{ minWidth: 0, maxWidth: "100%", width: "100%", overflowX: "hidden" }}>{children}</Content>
+          {/* overflowX: "clip" (not "hidden") prevents horizontal overflow without
+              forcing overflow-y: auto and creating a nested scroll container
+              that interferes with touch swiping in Android WebViews. */}
+          <Content style={{ minWidth: 0, maxWidth: "100%", width: "100%", overflowX: "clip" }}>{children}</Content>
         </Layout>
       </Layout>
     </ConfigProvider>

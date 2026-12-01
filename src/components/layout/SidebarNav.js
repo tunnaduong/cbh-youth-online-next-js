@@ -13,6 +13,7 @@ import {
   Gift,
   GraduationCap,
   House,
+  Mail,
   Moon,
   Newspaper,
   Rss,
@@ -28,6 +29,7 @@ import { isStaffRole } from "@/utils/roles";
 export const MAIN_NAV_ITEMS = [
   { key: "forum", href: "/", label: "Trang chủ", Icon: House },
   { key: "feed", href: "/feed", label: "Bảng tin", Icon: Rss },
+  { key: "confession", href: "/confession", label: "Confession", Icon: Mail, badge: "Mới" },
   { key: "explore", href: "/explore", label: "Khám phá", Icon: Compass },
   { key: "study", href: "/explore/study-materials", label: "Chợ tài liệu", Icon: BookOpen },
   { key: "universities", href: "/explore/universities", label: "Đại học", Icon: GraduationCap },
@@ -37,7 +39,7 @@ export const MAIN_NAV_ITEMS = [
   // own dev server (e.g. http://localhost:3000) instead of production -
   // unset in prod, so it falls back to the real giftshop domain there.
   { key: "shop", href: process.env.NEXT_PUBLIC_GIFTSHOP_URL || "https://giftshop.chuyenbienhoa.com", label: "Gift Shop", Icon: Gift, badge: "Mới" },
-  { key: "ranking", href: "/users/ranking", label: "Bảng xếp hạng", Icon: ChartNoAxesColumn },
+  { key: "ranking", href: "/explore/ranking", label: "Bảng xếp hạng", Icon: ChartNoAxesColumn },
   { key: "saved", href: "/saved", label: "Đã lưu", Icon: Bookmark },
 ];
 
@@ -99,7 +101,7 @@ export default function SidebarNav({ items = MAIN_NAV_ITEMS, activeKey, onNaviga
     const LinkComp = it.isExternal ? "a" : Link;
     const linkProps = it.isExternal
       ? { href: it.href, target: "_blank", rel: "noopener noreferrer" }
-      : { href: it.href };
+      : { href: it.href, prefetch: false };
     const handleClick = (e) => {
       if (it.onClick) it.onClick(e);
       else if (it.key === "saved") return handleSavedClick(e);
@@ -183,7 +185,7 @@ export default function SidebarNav({ items = MAIN_NAV_ITEMS, activeKey, onNaviga
                   {link.label}
                 </a>
               ) : (
-                <Link key={link.href} href={link.href} onClick={onNavigate} className="hover:text-primary-600 dark:hover:text-white">
+                <Link key={link.href} href={link.href} prefetch={false} onClick={onNavigate} className="hover:text-primary-600 dark:hover:text-white">
                   {link.label}
                 </Link>
               )

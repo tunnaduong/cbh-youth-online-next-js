@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "@bprogress/next/app";
@@ -34,8 +35,12 @@ import Dropdown from "@/components/ui/Dropdown";
 import { useAuthContext, useChatContext } from "@/contexts/Support";
 import { useTheme } from "@/contexts/themeContext";
 import useCreatePostGate from "@/hooks/useCreatePostGate";
-import CreatePostModal from "@/components/modals/CreatePostModal";
 import { logoutRequest, getSearchSuggestions } from "@/app/Api";
+
+const CreatePostModal = dynamic(
+  () => import("@/components/modals/CreatePostModal"),
+  { ssr: false }
+);
 import AccountSwitcher from "./AccountSwitcher";
 import AvatarFrameWrap from "@/components/profile/AvatarFrameWrap";
 import UserName from "@/components/profile/UserName";
@@ -672,7 +677,9 @@ export default function Navbar({ hasSidebar = false }) {
         />
       )}
 
-      <CreatePostModal open={composerOpen} onClose={() => setComposerOpen(false)} />
+      {composerOpen && (
+        <CreatePostModal open={composerOpen} onClose={() => setComposerOpen(false)} />
+      )}
     </>
   );
 }

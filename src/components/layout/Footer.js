@@ -11,19 +11,19 @@ export default function Footer() {
         <div className="container">
           <ul className="flex justify-start items-center py-4 text-white text-[14px] gap-6">
             <li className="hidden md:block">
-              <Link href="/">Trang chủ</Link>
+              <Link href="/" prefetch={false}>Trang chủ</Link>
             </li>
             <li className="hidden md:block">
-              <Link href="/help">Trợ giúp</Link>
+              <Link href="/help" prefetch={false}>Trợ giúp</Link>
             </li>
             <li className="hidden md:block">
-              <Link href="/feedback">Góp ý &amp; Báo lỗi</Link>
+              <Link href="/feedback" prefetch={false}>Góp ý &amp; Báo lỗi</Link>
             </li>
             <li>
-              <Link href="/policy/terms">Điều khoản &amp; Quy định</Link>
+              <Link href="/policy/terms" prefetch={false}>Điều khoản &amp; Quy định</Link>
             </li>
             <li>
-              <Link href="/policy/privacy">Chính sách quyền riêng tư</Link>
+              <Link href="/policy/privacy" prefetch={false}>Chính sách quyền riêng tư</Link>
             </li>
           </ul>
         </div>
@@ -45,6 +45,8 @@ export default function Footer() {
             <img
               src="/images/logo.png"
               alt="Diễn đàn học sinh Chuyên Biên Hoà logo"
+              loading="lazy"
+              decoding="async"
               className="w-[100px] mb-3"
             />
             <h2 className="font-bold">Diễn đàn học sinh Chuyên Biên Hòa</h2>
@@ -81,13 +83,14 @@ export default function Footer() {
             <h3 className="font-bold text-[16px]">Chuyên mục nổi bật</h3>
             <ul className="list-none mt-3 flex flex-col gap-2">
               <li>
-                <Link href="/forum/hoc-tap" className="hover:text-[#319527]">
+                <Link href="/forum/hoc-tap" prefetch={false} className="hover:text-[#319527]">
                   Góc học tập
                 </Link>
               </li>
               <li>
                 <Link
                   href="/forum/hoat-dong-ngoai-khoa/cau-lac-bo"
+                  prefetch={false}
                   className="hover:text-[#319527]"
                 >
                   Câu lạc bộ
@@ -96,6 +99,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/forum/hoat-dong-ngoai-khoa"
+                  prefetch={false}
                   className="hover:text-[#319527]"
                 >
                   Hoạt động
@@ -104,6 +108,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/forum/giai-tri-xa-hoi"
+                  prefetch={false}
                   className="hover:text-[#319527]"
                 >
                   Giải trí
@@ -112,6 +117,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/explore/study-materials"
+                  prefetch={false}
                   className="hover:text-[#319527]"
                 >
                   Tài liệu ôn thi
@@ -125,18 +131,19 @@ export default function Footer() {
               <li>
                 <Link
                   href="/policy/forum-rules"
+                  prefetch={false}
                   className="hover:text-[#319527]"
                 >
                   Nội quy diễn đàn
                 </Link>
               </li>
               <li>
-                <Link href="/policy/privacy" className="hover:text-[#319527]">
+                <Link href="/policy/privacy" prefetch={false} className="hover:text-[#319527]">
                   Chính sách bảo mật
                 </Link>
               </li>
               <li>
-                <Link href="/policy/terms" className="hover:text-[#319527]">
+                <Link href="/policy/terms" prefetch={false} className="hover:text-[#319527]">
                   Điều khoản sử dụng
                 </Link>
               </li>
@@ -179,6 +186,8 @@ export default function Footer() {
                   <img
                     src="/images/appstore.png"
                     alt="App Store"
+                    loading="lazy"
+                    decoding="async"
                     className="h-10 inline"
                   />
                 </a>
@@ -190,6 +199,8 @@ export default function Footer() {
                   <img
                     src="/images/googleplay.png"
                     alt="Google Play"
+                    loading="lazy"
+                    decoding="async"
                     className="h-10 inline"
                   />
                 </a>

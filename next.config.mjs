@@ -12,6 +12,7 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: version,
   },
   experimental: {
+    optimizePackageImports: ["lucide-react", "antd", "react-icons"],
     // The share-card routes read the fonts and the logo from disk.
     outputFileTracingIncludes: {
       "/api/og/**/*": [
@@ -20,7 +21,14 @@ const nextConfig = {
       ],
     },
   },
+  modularizeImports: {
+    "react-ionicons": {
+      transform: "react-ionicons/lib/{{member}}",
+      preventFullImport: true,
+    },
+  },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",
@@ -75,6 +83,33 @@ const nextConfig = {
         source: "/:first((?!\\.well-known(?:/|$))[^/]+)/:rest*",
         has: bareDomain,
         destination: "https://www.chuyenbienhoa.com/:first/:rest*",
+        permanent: true,
+      },
+      // Redirects for routes moved under /explore so old links never 404.
+      {
+        source: "/lookup",
+        destination: "/explore/lookup",
+        permanent: true,
+      },
+      {
+        source: "/lookup/:path+",
+        destination: "/explore/lookup/:path+",
+        permanent: true,
+      },
+      {
+        source: "/users/ranking",
+        destination: "/explore/ranking",
+        permanent: true,
+      },
+      // Short alias for the confession form (easy to share on Facebook)
+      {
+        source: "/cfs",
+        destination: "/confession",
+        permanent: true,
+      },
+      {
+        source: "/confessions",
+        destination: "/confession",
         permanent: true,
       },
     ];

@@ -47,6 +47,7 @@ export default function NewsCard() {
                 <Link
                   key={item.id}
                   href={getPostUrl(item)}
+                  prefetch={false}
                   className="group flex gap-3 rounded-xl border border-gray-100 p-2.5 transition hover:border-primary-200 hover:bg-primary-50/40 dark:border-neutral-600 dark:hover:border-[#3f6b3b] dark:hover:bg-[#2b3a2a]"
                 >
                   {cover ? (
@@ -54,6 +55,7 @@ export default function NewsCard() {
                       src={cover}
                       alt={`Ảnh minh họa: ${item.title || "Tin tức"}`}
                       loading="lazy"
+                      decoding="async"
                       className="h-11 w-11 shrink-0 rounded-lg object-cover"
                     />
                   ) : (

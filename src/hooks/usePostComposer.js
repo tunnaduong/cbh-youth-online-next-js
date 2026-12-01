@@ -8,6 +8,40 @@ import { getForumData, createPost, updatePost, getPostDetail } from "@/app/Api";
 import { normalizeNewlines } from "@/utils/richInput";
 import { compressImageForUpload } from "@/utils/imageUpload";
 import { compressVideoForUpload } from "@/utils/videoCompression";
+import { arrayMove } from "@/components/ui/SortableImageGrid";
+
+const makeComposerSnapshot = ({
+  title = "",
+  description = "",
+  subforum_id = null,
+  privacy = "public",
+  anonymous = false,
+  images = [],
+  existingDocuments = [],
+  documentFiles = [],
+  existingVideos = [],
+  videoPreviews = [],
+}) =>
+  JSON.stringify({
+    title,
+    description,
+    subforum_id: subforum_id ?? null,
+    privacy: privacy || "public",
+    anonymous: Boolean(anonymous),
+    images: images.map((img) =>
+      img.kind === "existing" ? `e:${img.id}` : `n:${img.uid}`
+    ),
+    documents: [
+      ...existingDocuments.map((doc) => `e:${doc.id}`),
+      ...documentFiles.map((f) => `n:${f.name}:${f.size}:${f.lastModified}`),
+    ],
+    videos: [
+      ...existingVideos.map((vid) => `e:${vid.id}`),
+      ...videoPreviews.map((v) => `n:${v.id}`),
+    ],
+  });
+
+const EMPTY_COMPOSER_SNAPSHOT = makeComposerSnapshot({});
 
 /**
  * All the state, refs, effects and handlers behind the post composer
@@ -40,8 +74,12 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
   const { triggerRefresh } = usePostRefresh();
 
   const [selectedSubforum, setSelectedSubforum] = useState(null);
-  const [imageFiles, setImageFiles] = useState([]);
-  const [imagePreviews, setImagePreviews] = useState([]);
+  // Unified ordered list of attached images (existing + newly added), so the
+  // author can freely drag any image before/after any other image even in edit
+  // mode. Each entry is either:
+  //   { uid, kind: "existing", id, url }
+  //   { uid, kind: "new", file, preview }  (preview is an object URL)
+  const [images, setImages] = useState([]);
   const [documentFiles, setDocumentFiles] = useState([]);
   const [videoFiles, setVideoFiles] = useState([]);
   const [videoPreviews, setVideoPreviews] = useState([]);
@@ -52,6 +90,23 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
   // "compressing" while photos are shrunk in the browser, "uploading" while
   // the request body is being sent, null otherwise.
   const [uploadStage, setUploadStage] = useState(null);
+
+  const objectUrlsRef = useRef(new Set());
+  const revokeObjectUrl = (url) => {
+    if (url && objectUrlsRef.current.has(url)) {
+      URL.revokeObjectURL(url);
+      objectUrlsRef.current.delete(url);
+    }
+  };
+  const revokeAllObjectUrls = () => {
+    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    objectUrlsRef.current.clear();
+  };
+  useEffect(() => () => revokeAllObjectUrls(), []);
+
+  // Derived views for callers that inspect counts/progress
+  const imageFiles = images.filter((img) => img.kind === "new").map((img) => img.file);
+  const existingImages = images.filter((img) => img.kind === "existing");
 
   // Fetch forum data when the composer opens
   useEffect(() => {
@@ -75,6 +130,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     // Handle Edit Mode Data Pre-fill
     if (open && isEditMode && postData) {
       setLoading(true);
+      setBaselineSnapshot(null);
       getPostDetail(postData.id)
         .then((response) => {
           const fetchedPost = response.data.post;
@@ -84,22 +140,48 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
           const fetchedDescription = normalizeNewlines(
             fetchedPost.description || fetchedPost.content || ""
           );
+          const loadedImages = (fetchedPost.images || []).map((img) => ({
+            uid: `existing-${img.id}`,
+            kind: "existing",
+            id: img.id,
+            url: img.url,
+          }));
+          const loadedDocs = fetchedPost.documents || [];
+          const loadedVideos = fetchedPost.videos || [];
+          const loadedTitle = fetchedPost.title || "";
+          const loadedSubforum = fetchedPost.subforum_id || null;
+          const loadedPrivacy = fetchedPost.privacy || "public";
+          const loadedAnonymous = Boolean(fetchedPost.anonymous);
+
           setData({
-            title: fetchedPost.title || "",
+            title: loadedTitle,
             description: fetchedDescription, // Prioritize description (raw content)
-            subforum_id: fetchedPost.subforum_id || null,
+            subforum_id: loadedSubforum,
             image_files: [],
             document_files: [],
             video_files: [],
             visibility: fetchedPost.visibility || 0,
-            privacy: fetchedPost.privacy || "public",
-            anonymous: fetchedPost.anonymous || false,
+            privacy: loadedPrivacy,
+            anonymous: loadedAnonymous,
           });
-          setExistingImages(fetchedPost.images || []);
-          setExistingDocuments(fetchedPost.documents || []);
-          setExistingVideos(fetchedPost.videos || []);
-          setSelectedSubforum(fetchedPost.subforum_id || null);
-          setSelectedVisibility(fetchedPost.privacy || "public");
+          revokeAllObjectUrls();
+          setImages(loadedImages);
+          setExistingDocuments(loadedDocs);
+          setExistingVideos(loadedVideos);
+          setSelectedSubforum(loadedSubforum);
+          setSelectedVisibility(loadedPrivacy);
+          setBaselineSnapshot(
+            makeComposerSnapshot({
+              title: loadedTitle,
+              description: fetchedDescription,
+              subforum_id: loadedSubforum,
+              privacy: loadedPrivacy,
+              anonymous: loadedAnonymous,
+              images: loadedImages,
+              existingDocuments: loadedDocs,
+              existingVideos: loadedVideos,
+            })
+          );
           setLoading(false);
         })
         .catch((error) => {
@@ -132,9 +214,11 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     privacy: "public", // public, followers, private
     anonymous: false, // false: normal post, true: anonymous post
   });
-  const [existingImages, setExistingImages] = useState([]);
   const [existingDocuments, setExistingDocuments] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
+  const [baselineSnapshot, setBaselineSnapshot] = useState(
+    isEditMode ? null : EMPTY_COMPOSER_SNAPSHOT
+  );
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState({});
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
@@ -163,18 +247,32 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       privacy: "public",
       anonymous: false,
     });
-    setExistingImages([]);
+    revokeAllObjectUrls();
+    setImages([]);
     setExistingDocuments([]);
     setExistingVideos([]);
     setErrors({});
-    setImageFiles([]);
-    setImagePreviews([]);
     setDocumentFiles([]);
     setVideoFiles([]);
     setVideoPreviews([]);
+    setBaselineSnapshot(EMPTY_COMPOSER_SNAPSHOT);
     setUploadProgress(0);
     setUploadStage(null);
   };
+
+  const currentSnapshot = makeComposerSnapshot({
+    title: data.title,
+    description: data.description,
+    subforum_id: data.subforum_id,
+    privacy: data.privacy,
+    anonymous: data.anonymous,
+    images,
+    existingDocuments,
+    documentFiles,
+    existingVideos,
+    videoPreviews,
+  });
+  const isDirty = baselineSnapshot !== null && currentSnapshot !== baselineSnapshot;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -217,9 +315,29 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       formData.append("privacy", data.privacy);
       formData.append("anonymous", data.anonymous ? "1" : "0");
 
+      // Collect ordered existing IDs, new files, and unified order tokens
+      // ("existing:<id>" / "new:<index>") so the API preserves the exact order
+      // even when new photos are dragged before or between existing photos.
+      const keptIds = [];
+      const orderedNewFiles = [];
+      const orderTokens = [];
+      for (const item of images) {
+        if (item.kind === "existing") {
+          keptIds.push(item.id);
+          orderTokens.push(`existing:${item.id}`);
+        } else if (item.kind === "new") {
+          const newIdx = orderedNewFiles.length;
+          orderedNewFiles.push(item.file);
+          orderTokens.push(`new:${newIdx}`);
+        }
+      }
+
       if (isEditMode) {
-        // Pass the list of IDs we want to KEEP
-        formData.append("kept_image_ids", existingImages.map(img => img.id).join(','));
+        // Pass the list of IDs we want to KEEP and the unified order
+        formData.append("kept_image_ids", keptIds.join(","));
+        if (orderTokens.length > 0) {
+          formData.append("image_order", orderTokens.join(","));
+        }
         formData.append("kept_document_ids", existingDocuments.map(doc => doc.id).join(','));
         formData.append("kept_video_ids", existingVideos.map(vid => vid.id).join(','));
 
@@ -231,13 +349,13 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       // photos made a dozen of them take minutes (or never finish).
       // One at a time so a batch of 12+ big photos doesn't hold a dozen
       // decoded bitmaps in memory at once.
-      if (imageFiles.length > 0) {
+      if (orderedNewFiles.length > 0) {
         setUploadStage("compressing");
         setUploadProgress(0);
-        for (let index = 0; index < imageFiles.length; index++) {
-          const file = await compressImageForUpload(imageFiles[index]);
+        for (let index = 0; index < orderedNewFiles.length; index++) {
+          const file = await compressImageForUpload(orderedNewFiles[index]);
           formData.append(`image_files[${index}]`, file);
-          setUploadProgress(Math.round(((index + 1) * 100) / imageFiles.length));
+          setUploadProgress(Math.round(((index + 1) * 100) / orderedNewFiles.length));
         }
       }
 
@@ -297,8 +415,6 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
         }
         reset();
         setSelectedSubforum(null);
-        setImageFiles([]);
-        setImagePreviews([]);
         setDocumentFiles([]);
         setVideoFiles([]);
         setVideoPreviews([]);
@@ -356,25 +472,26 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       }
     }
 
-    // Add new files to existing ones
-    const newFiles = [...imageFiles, ...files];
-    setImageFiles(newFiles);
-    setData((prev) => ({ ...prev, image_files: newFiles }));
-
-    // Create previews for new files
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setImagePreviews((prev) => [
-          ...prev,
-          {
-            id: Date.now() + Math.random(), // Unique ID for each preview
-            file: file,
-            preview: e.target.result,
-          },
-        ]);
+    // Append new images synchronously via object URLs so selection order is
+    // preserved (async FileReader callbacks could finish out of order).
+    const added = files.map((file) => {
+      const preview = URL.createObjectURL(file);
+      objectUrlsRef.current.add(preview);
+      return {
+        uid: `new-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        kind: "new",
+        file,
+        preview,
       };
-      reader.readAsDataURL(file);
+    });
+
+    setImages((prev) => {
+      const next = [...prev, ...added];
+      setData((d) => ({
+        ...d,
+        image_files: next.filter((i) => i.kind === "new").map((i) => i.file),
+      }));
+      return next;
     });
   };
 
@@ -557,17 +674,30 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     if (dragCounterRef.current === 0) setIsDraggingFiles(false);
   };
 
-  // removeImage/removeDocument/removeVideo only drop *new* (not-yet-uploaded)
-  // files - existing (already-on-server) attachments are removed by filtering
-  // setExistingImages/Documents/Videos directly, which the composer UI calls
-  // inline.
+  // removeImage removes an item from the unified images list (existing or new);
+  // reorderImages moves an image from fromIndex to toIndex.
   const removeImage = (index) => {
-    const newFiles = imageFiles.filter((_, i) => i !== index);
-    const newPreviews = imagePreviews.filter((_, i) => i !== index);
+    setImages((prev) => {
+      const target = prev[index];
+      if (target?.kind === "new") revokeObjectUrl(target.preview);
+      const next = prev.filter((_, i) => i !== index);
+      setData((d) => ({
+        ...d,
+        image_files: next.filter((i) => i.kind === "new").map((i) => i.file),
+      }));
+      return next;
+    });
+  };
 
-    setImageFiles(newFiles);
-    setImagePreviews(newPreviews);
-    setData((prev) => ({ ...prev, image_files: newFiles }));
+  const reorderImages = (fromIndex, toIndex) => {
+    setImages((prev) => {
+      const next = arrayMove(prev, fromIndex, toIndex);
+      setData((d) => ({
+        ...d,
+        image_files: next.filter((i) => i.kind === "new").map((i) => i.file),
+      }));
+      return next;
+    });
   };
 
   const removeDocument = (index) => {
@@ -621,13 +751,13 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     handleDescriptionChange,
 
     // images
+    images,
     imageFiles,
-    imagePreviews,
     existingImages,
-    setExistingImages,
     imageInputRef,
     handleImageChange,
     removeImage,
+    reorderImages,
 
     // documents
     documentFiles,
@@ -654,6 +784,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     handleFilesDragLeave,
 
     // submit
+    isDirty,
     uploadProgress,
     uploadStage,
     handleSubmit,

@@ -76,6 +76,12 @@ export default async function sitemap() {
       priority: 0.8,
     },
     {
+      url: `${siteURL}/confession`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
       url: `${siteURL}/search`,
       lastModified: new Date(),
       changeFrequency: "daily",

@@ -1,4 +1,5 @@
 import "./globals.css";
+import { Inter } from "next/font/google";
 import ClientProviders from "./ClientProviders";
 import GlobalConsoleMessage from "../components/GlobalConsoleMessage";
 import MediaLoadingWatcher from "../components/MediaLoadingWatcher";
@@ -6,6 +7,13 @@ import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import GlobalAds from "@/components/ads/GlobalAds";
 import { EZOIC_ENABLED } from "@/lib/ezoic";
+
+const inter = Inter({
+  subsets: ["latin", "vietnamese"],
+  weight: ["300", "400", "500", "600", "700", "800"],
+  display: "swap",
+  variable: "--font-inter",
+});
 
 export const metadata = {
   title: {
@@ -53,14 +61,22 @@ const THEME_INIT_SCRIPT = `
       document.documentElement.classList.remove("dark");
       if (document.body) document.body.classList.remove("dark");
     }
+    if (localStorage.getItem("cbh_fb_group_banner_dismissed") === "1") {
+      document.documentElement.classList.add("fb-banner-dismissed");
+    }
   } catch (e) {}
 })();
 `;
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html lang="vi" className={inter.variable} suppressHydrationWarning>
       <head>
+        <link
+          rel="preconnect"
+          href={process.env.NEXT_PUBLIC_API_URL || "https://api.chuyenbienhoa.com"}
+          crossOrigin="anonymous"
+        />
         <script
           id="theme-init"
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}

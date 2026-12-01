@@ -7,18 +7,23 @@ import {
   ChevronDown,
   CirclePlay,
   Eye,
+  EyeOff,
   FileText,
   MessageSquare,
   MessagesSquare,
   Newspaper,
   RefreshCw,
 } from "lucide-react";
+import { message } from "antd";
 import Dropdown from "@/components/ui/Dropdown";
 import {
+  adminToggleHideFromLatest,
   getFollowingFeedPosts,
   getLatestFeedPosts,
   getPersonalizedFeedPosts,
 } from "@/app/Api";
+import { useAuthContext } from "@/contexts/Support";
+import { isStaffRole } from "@/utils/roles";
 import { usePostRefresh } from "@/contexts/PostRefreshContext";
 import { HomeCard, SectionHeader, UserAvatar } from "./HomeCard";
 import {
@@ -35,17 +40,18 @@ const MODES = [
   { key: "following", label: "Đang theo dõi", requiresLogin: true },
 ];
 
-function PostRow({ post }) {
+function PostRow({ post, isAdmin, onToggleHide }) {
   const url = getPostUrl(post);
-  const text = htmlToText(post.content);
+  const text = post.excerpt ?? htmlToText(post.content);
   const title = post.title || text.slice(0, 100) || "(Chưa có tiêu đề)";
   const excerpt = post.title ? text : "";
   const thumbnail = post.image_urls?.[0] || post.cover_url;
-  const PlaceholderIcon = post.video_urls?.length
-    ? CirclePlay
-    : post.document_urls?.length
-      ? FileText
-      : MessagesSquare;
+  const PlaceholderIcon =
+    post.has_video || post.video_urls?.length
+      ? CirclePlay
+      : post.has_document || post.document_urls?.length
+        ? FileText
+        : MessagesSquare;
   const authorName = post.anonymous
     ? "Người dùng ẩn danh"
     : post.author?.profile_name || post.author?.username;
@@ -68,7 +74,7 @@ function PostRow({ post }) {
       {post.anonymous ? (
         <UserAvatar anonymous size={40} />
       ) : (
-        <Link href={`/${post.author?.username}`} className="shrink-0">
+        <Link href={`/${post.author?.username}`} prefetch={false} className="shrink-0">
           <UserAvatar
             username={post.author?.username}
             name={authorName}
@@ -81,6 +87,7 @@ function PostRow({ post }) {
       <div className="min-w-0 flex-1">
         <Link
           href={url}
+          prefetch={false}
           className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-gray-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-[#86dc7c]"
         >
           {title}
@@ -91,6 +98,7 @@ function PostRow({ post }) {
           ) : (
             <Link
               href={`/${post.author?.username}`}
+              prefetch={false}
               className="inline-flex min-w-0 max-w-[160px] items-center font-medium text-primary-500 hover:underline dark:text-[#6bcf60] sm:max-w-[200px]"
             >
               <UserName
@@ -124,12 +132,14 @@ function PostRow({ post }) {
       {thumbnail ? (
         <Link
           href={url}
+          prefetch={false}
           className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-gray-100 dark:bg-neutral-700 sm:h-[72px] sm:w-[96px]"
         >
           <img
             src={thumbnail}
             alt={`Ảnh minh họa: ${title}`}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         </Link>
@@ -137,12 +147,30 @@ function PostRow({ post }) {
         // Same footprint as a thumbnail so the stats column lines up across rows.
         <Link
           href={url}
+          prefetch={false}
           aria-hidden="true"
           tabIndex={-1}
           className="hidden h-[72px] w-[96px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#EEF7EC] to-[#DCEFD8] text-primary-500/60 dark:from-[#2b3a2a] dark:to-[#1f2b1e] sm:flex"
         >
           <PlaceholderIcon className="h-6 w-6" strokeWidth={1.8} />
         </Link>
+      )}
+
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => onToggleHide(post)}
+          aria-label={post.hidden_from_latest ? "Hiện lại bài viết trên trang chủ" : "Ẩn bài viết khỏi trang chủ"}
+          title={post.hidden_from_latest ? "Hiện lại trên trang chủ" : "Ẩn khỏi trang chủ"}
+          className={`self-start mt-1 flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] transition hover:bg-gray-100 dark:hover:bg-neutral-700 ${
+            post.hidden_from_latest
+              ? "text-amber-500 dark:text-amber-400"
+              : "text-gray-400 dark:text-neutral-500 hover:text-gray-600 dark:hover:text-neutral-300"
+          }`}
+        >
+          <EyeOff className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">{post.hidden_from_latest ? "Đang ẩn" : "Ẩn"}</span>
+        </button>
       )}
     </article>
   );
@@ -183,6 +211,8 @@ export default function LatestPosts({ loggedIn, initialFeed }) {
   const preloadedNextRef = useRef(initialFeed?.nextPosts || null);
   const seedRef = useRef(Math.floor(Math.random() * 1_000_000_000));
   const requestIdRef = useRef(0);
+  const { currentUser } = useAuthContext();
+  const isAdmin = isStaffRole(currentUser?.role);
   const { refreshTrigger } = usePostRefresh();
 
   const loadFirstPage = async (nextMode) => {
@@ -202,6 +232,19 @@ export default function LatestPosts({ loggedIn, initialFeed }) {
       setHasMore(false);
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
+    }
+  };
+
+  const handleToggleHide = async (post) => {
+    try {
+      const res = await adminToggleHideFromLatest(post.id);
+      const hidden = res.data?.hidden_from_latest;
+      setPosts((prev) =>
+        prev.map((p) => (p.id === post.id ? { ...p, hidden_from_latest: hidden } : p))
+      );
+      message.success(res.data?.message || (hidden ? "Đã ẩn bài viết." : "Đã hiện lại bài viết."));
+    } catch {
+      message.error("Có lỗi xảy ra.");
     }
   };
 
@@ -297,7 +340,7 @@ export default function LatestPosts({ loggedIn, initialFeed }) {
         {loading ? (
           [...Array(4)].map((_, index) => <PostRowSkeleton key={index} />)
         ) : posts.length > 0 ? (
-          posts.map((post) => <PostRow key={post.id} post={post} />)
+          posts.map((post) => <PostRow key={post.id} post={post} isAdmin={isAdmin} onToggleHide={handleToggleHide} />)
         ) : (
           <p className="py-10 text-center text-sm text-gray-500 dark:text-neutral-400">
             {error ||
