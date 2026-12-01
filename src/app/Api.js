@@ -924,6 +924,12 @@ export const getGameLeaderboard = (period = "week") => {
   return Api.getRequest(`/v1.0/games/leaderboard?period=${period}`);
 };
 
+// Ad-free game address on game.chuyenbienhoa.com with a ticket that loads and
+// saves this player's progress (signed-in players only).
+export const getGamePlayTicket = (slug) => {
+  return Api.postRequest(`/v1.0/games/${slug}/play-ticket`);
+};
+
 export const startGameSession = (slug) => {
   return Api.postRequest(`/v1.0/games/${slug}/sessions`);
 };
