@@ -146,6 +146,10 @@ function getNotificationMessage(notification) {
     case "moderation_pending":
       return `${data?.content_type === "story" ? "Tin" : data?.content_type === "comment" ? "Bình luận" : "Bài viết"} của @${data?.author_username || "người dùng"
         } đang chờ kiểm duyệt${data?.reason ? `: ${data.reason}` : ""}`;
+    case "followed":
+      return `${actorName} đã theo dõi bạn`;
+    case "new_post_from_following":
+      return `${actorName} vừa đăng bài viết mới: "${data?.topic_title || ""}"`;
     case "system_message":
       return data?.message || "Bạn có thông báo mới";
     default:
