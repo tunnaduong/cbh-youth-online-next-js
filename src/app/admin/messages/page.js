@@ -190,6 +190,7 @@ function ConversationViewer({ conversationId, highlightId, onClose, onChanged })
       open={!!conversationId}
       onClose={onClose}
       width={560}
+      rootClassName="admin-nav-drawer"
       title={
         data ? (
           <div className="flex items-center gap-2 min-w-0">
@@ -216,17 +217,21 @@ function ConversationViewer({ conversationId, highlightId, onClose, onChanged })
           </Popconfirm>
         ) : null
       }
-      styles={{ body: { padding: 0, display: "flex", flexDirection: "column" } }}
+      styles={{
+        wrapper: { height: "100%" },
+        content: { height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" },
+        body: { padding: 0, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" },
+      }}
     >
-      <div className="px-4 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-100 dark:text-amber-200 dark:bg-amber-950/40 dark:border-amber-900/50 flex items-center gap-1.5">
+      <div className="shrink-0 px-4 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-100 dark:text-amber-200 dark:bg-amber-950/40 dark:border-amber-900/50 flex items-center gap-1.5">
         <LockOutlined /> Lượt xem này đã được ghi vào nhật ký truy cập.
       </div>
       {data && (
-        <div className="px-4 py-2 border-b border-gray-100 dark:border-neutral-700 text-xs text-gray-500 dark:text-gray-400">
+        <div className="shrink-0 px-4 py-2 border-b border-gray-100 dark:border-neutral-700 text-xs text-gray-500 dark:text-gray-400">
           Thành viên: {(data.participants || []).map((p) => `@${p.username}`).join(", ")}
         </div>
       )}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div className="admin-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
         {hasMore && (
           <div className="text-center">
             <Button size="small" loading={loading} onClick={loadOlder}>

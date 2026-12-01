@@ -13,6 +13,7 @@ import { isInApp } from "@/utils/appMode";
 import { getAuthCookie, getTokenFromAnywhere, migrateTokenToCookies } from "@/utils/cookies";
 import { isStaffRole } from "@/utils/roles";
 import * as Api from "@/app/Api";
+import { useAdminWebViewTouchScroll } from "./_components/useAdminWebViewTouchScroll";
 import {
   DashboardOutlined,
   FlagOutlined,
@@ -143,7 +144,7 @@ function SidebarContent({ selectedKey, onNavigate, inApp }) {
   );
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col flex-1 min-h-0 h-full overflow-hidden">
       <Link href="/admin" className="flex items-center gap-3 px-5 h-16 shrink-0" onClick={onNavigate}>
         <Image src="/images/logo.png" alt="CBH" width={34} height={34} />
         <div className="leading-tight">
@@ -152,7 +153,7 @@ function SidebarContent({ selectedKey, onNavigate, inApp }) {
         </div>
       </Link>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-4">
+      <div className="admin-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-4">
         <Menu
           mode="inline"
           selectedKeys={[selectedKey]}
@@ -165,7 +166,7 @@ function SidebarContent({ selectedKey, onNavigate, inApp }) {
       {/* In the app's admin screen the rest of the site isn't reachable
           (the app has its own home) - nothing to go back to. */}
       {!inApp && (
-        <div className="p-3 border-t border-gray-100 dark:border-neutral-700">
+        <div className="shrink-0 p-3 border-t border-gray-100 dark:border-neutral-700">
           <Link
             href="/"
             className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-neutral-700 hover:text-gray-800 dark:hover:text-gray-100"
@@ -179,6 +180,7 @@ function SidebarContent({ selectedKey, onNavigate, inApp }) {
 }
 
 export default function AdminShell({ children }) {
+  useAdminWebViewTouchScroll();
   const router = useRouter();
   const pathname = usePathname();
   const screens = Grid.useBreakpoint();
@@ -343,16 +345,18 @@ export default function AdminShell({ children }) {
 
   return (
     <ConfigProvider theme={adminTheme(isDark)} locale={viVN}>
-      <Layout style={{ minHeight: "100vh" }}>
+      <Layout className="admin-shell" style={{ minHeight: "100vh", minWidth: 0, maxWidth: "100%", width: "100%" }}>
         {isDesktop ? (
           <Sider
             width={248}
             theme={isDark ? "dark" : "light"}
+            className="admin-nav-sider"
             style={{
               borderRight: `1px solid ${isDark ? "#2a2e2a" : "#eef0ee"}`,
               position: "sticky",
               top: 0,
               height: "100vh",
+              overflow: "hidden",
             }}
           >
             <SidebarContent selectedKey={current.key} inApp={inApp} />
@@ -364,7 +368,12 @@ export default function AdminShell({ children }) {
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
             closable={false}
-            styles={{ body: { padding: 0 } }}
+            rootClassName="admin-nav-drawer"
+            styles={{
+              wrapper: { height: "100%" },
+              content: { height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" },
+              body: { padding: 0, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" },
+            }}
           >
             <SidebarContent selectedKey={current.key} onNavigate={() => setDrawerOpen(false)} inApp={inApp} />
           </Drawer>
