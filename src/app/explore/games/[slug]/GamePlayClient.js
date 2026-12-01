@@ -6,6 +6,7 @@ import { ArrowLeft, Play, Monitor, Smartphone, ExternalLink } from "lucide-react
 import { message } from "antd";
 import {
   getGame,
+  getGamePlayTicket,
   startGameSession,
   gameSessionHeartbeat,
   endGameSession,
@@ -14,6 +15,32 @@ import { useAuthContext } from "@/contexts/Support";
 import { openDeepLink, isMobileDevice } from "@/lib/deepLink";
 
 const HEARTBEAT_INTERVAL_MS = 20000;
+
+// A guest's save for a game played through game.chuyenbienhoa.com. The game
+// runs without storage of its own there (sandboxed), so this page keeps it and
+// hands it back in the address (#cyo=...). Signed-in players' saves live on
+// the server instead and follow them to every device.
+const GUEST_SAVE_PREFIX = "cyo_game_save:";
+const MAX_GUEST_HASH_CHARS = 200000;
+
+const readGuestSave = (slug) => {
+  try {
+    return window.localStorage.getItem(GUEST_SAVE_PREFIX + slug);
+  } catch {
+    return null;
+  }
+};
+
+const writeGuestSave = (slug, data) => {
+  try {
+    window.localStorage.setItem(
+      GUEST_SAVE_PREFIX + slug,
+      JSON.stringify({ storage: data.storage || {}, cookies: data.cookies || {} })
+    );
+  } catch {
+    // Storage full or blocked: the guest just starts over next time.
+  }
+};
 
 const detectPlatform = () => {
   if (typeof navigator === "undefined") return "pc";
@@ -41,6 +68,12 @@ export default function GamePlayClient({ slug }) {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [starting, setStarting] = useState(false);
+  // What the iframe loads: the proxy (no ads, synced save) or, if the game
+  // has no proxy copy, the game's own address.
+  const [frameSrc, setFrameSrc] = useState(null);
+  const [proxied, setProxied] = useState(false);
+  const iframeRef = useRef(null);
   const sessionIdRef = useRef(null);
   const heartbeatRef = useRef(null);
   const [platform, setPlatform] = useState("pc");
@@ -85,7 +118,48 @@ export default function GamePlayClient({ slug }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
+  // A guest's save, posted by the proxied game page whenever it changes.
+  useEffect(() => {
+    if (!proxied || loggedIn) return undefined;
+    const onMessage = (event) => {
+      const frame = iframeRef.current;
+      if (!frame || event.source !== frame.contentWindow) return;
+      const data = event.data;
+      if (!data || data.type !== "cyo-game-save" || data.slug !== slug) return;
+      writeGuestSave(slug, data);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [proxied, loggedIn, slug]);
+
+  const resolveFrameSrc = async () => {
+    if (game?.proxy_url) {
+      if (loggedIn) {
+        try {
+          const res = await getGamePlayTicket(slug);
+          const url = (res?.data || res)?.url;
+          if (url) return { src: url, proxied: true };
+        } catch {
+          // No ticket (expired login, proxy off): play as a guest below.
+        }
+      }
+      const saved = readGuestSave(slug);
+      const hash =
+        saved && saved.length * 3 < MAX_GUEST_HASH_CHARS
+          ? `#cyo=${encodeURIComponent(saved)}`
+          : "";
+      return { src: game.proxy_url + hash, proxied: true };
+    }
+    return { src: game.iframe_url, proxied: false };
+  };
+
   const handleStart = async () => {
+    if (starting) return;
+    setStarting(true);
+    const target = await resolveFrameSrc();
+    setFrameSrc(target.src);
+    setProxied(target.proxied);
+    setStarting(false);
     setPlaying(true);
     if (!loggedIn) return; // guests can still play, just don't earn XP
     try {
@@ -179,15 +253,21 @@ export default function GamePlayClient({ slug }) {
 
       {showingGame ? (
         <iframe
-          src={game.iframe_url}
+          ref={iframeRef}
+          src={frameSrc}
           title={game.name}
           className="w-full h-full border-0"
-          // Third-party games: no `allow-top-navigation`, so a game (its ads,
-          // "More games" buttons) can't take the whole page away. Pop-ups are
-          // allowed: without them Famobi's games stalled after "Play" (their
-          // opening ad). The mobile app drops those new windows itself, in
-          // its game WebView.
-          sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
+          // No `allow-top-navigation`, so a game can't take the whole page
+          // away. Through the proxy (game.chuyenbienhoa.com) the game also
+          // gets no same-origin access: auth_token is a .chuyenbienhoa.com
+          // cookie, and the proxy keeps the save on the server instead. The
+          // game's own address (no proxy copy) keeps the old rules: pop-ups
+          // allowed, or Famobi's games stalled after "Play" (their opening ad).
+          sandbox={
+            proxied
+              ? "allow-scripts allow-pointer-lock allow-orientation-lock allow-forms allow-modals"
+              : "allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
+          }
           allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope"
           allowFullScreen
         />
@@ -227,10 +307,11 @@ export default function GamePlayClient({ slug }) {
             ) : (
               <button
                 onClick={handleStart}
-                className="inline-flex items-center gap-2 bg-[#319527] hover:bg-[#3dbb31] text-white font-semibold px-6 py-3 rounded-full transition-colors"
+                disabled={starting}
+                className="inline-flex items-center gap-2 bg-[#319527] hover:bg-[#3dbb31] disabled:opacity-60 text-white font-semibold px-6 py-3 rounded-full transition-colors"
               >
                 <Play className="w-5 h-5" />
-                Bắt đầu chơi
+                {starting ? "Đang mở game..." : "Bắt đầu chơi"}
               </button>
             )}
           </div>
