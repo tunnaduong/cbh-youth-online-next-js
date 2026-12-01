@@ -1445,6 +1445,25 @@ body {
   touch-action: pan-x pan-y !important;
 }
 
+/* On Android admin pages, hand horizontal table panning and sidebar vertical panning
+   to useAdminWebViewTouchScroll so Android WebView cannot steal/cancel swipes at edges
+   while keeping native vertical page scrolling (pan-y) over tables at full frame rate. */
+.admin-webview-touch-scroll .ant-table-content,
+.admin-webview-touch-scroll .ant-table-content *,
+.admin-webview-touch-scroll .ant-table-body,
+.admin-webview-touch-scroll .ant-table-body *,
+.admin-webview-touch-scroll .overflow-x-auto,
+.admin-webview-touch-scroll .overflow-x-auto *,
+.admin-webview-touch-scroll [class*="overflow-x-auto"],
+.admin-webview-touch-scroll [class*="overflow-x-auto"] * {
+  touch-action: pan-y !important;
+}
+
+.admin-webview-touch-scroll .admin-sidebar-scroll,
+.admin-webview-touch-scroll .admin-sidebar-scroll * {
+  touch-action: none !important;
+}
+
 /* On small screens, unstick fixed columns so they don't cover the screen or block touch scrolling */
 @media (max-width: 768px) {
   .ant-table-cell-fix-left,
