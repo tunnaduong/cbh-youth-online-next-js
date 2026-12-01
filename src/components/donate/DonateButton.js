@@ -83,7 +83,7 @@ export default function DonateButton() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Ủng hộ CBH Youth Online"
-          className="flex h-11 min-w-[2.75rem] items-center justify-center rounded-full border border-gray-200 bg-white px-3 text-rose-500 shadow-lg transition-all duration-200 group-hover:pr-4 group-focus-within:pr-4 dark:border-neutral-600 dark:bg-neutral-700 dark:text-rose-400"
+          className="flex h-11 min-w-[2.75rem] items-center justify-center rounded-full border border-gray-200 bg-white px-[11px] text-rose-500 shadow-lg transition-all duration-200 group-hover:pr-4 group-focus-within:pr-4 dark:border-neutral-600 dark:bg-neutral-700 dark:text-rose-400"
         >
           <Heart className="h-5 w-5 flex-shrink-0 fill-current" />
           <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-900 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[120px] group-focus-within:ml-2 group-focus-within:max-w-[120px] dark:text-neutral-100">
