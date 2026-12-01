@@ -21,7 +21,7 @@ import Badges from "@/components/ui/Badges";
  *   className     - class của cả hàng (cỡ chữ, màu, độ đậm)
  *   tier - mốc của người dùng (id hoặc { id }) khi nó không nằm trong theme;
  *          biểu tượng mốc hiện sau tên khi người dùng không tự chọn biểu tượng
- *   admin - true/false ghi đè cờ `is_admin` của theme (nhãn [QTV])
+ *   role - vai trò tài khoản, ghi đè cờ `is_admin`/`is_teacher` của theme (nhãn [QTV]/[GV])
  *   nameClassName - class thêm cho riêng phần tên
  *   badgeClassName - class thêm cho tích xác minh
  */
@@ -31,7 +31,7 @@ export default function UserName({
   variant = "compact",
   verified = false,
   tier = null,
-  admin,
+  role,
   className = "",
   nameClassName = "",
   badgeClassName = "",
@@ -48,7 +48,7 @@ export default function UserName({
       >
         {name}
       </StyledName>
-      <NameIcon theme={theme} tier={tier} admin={admin} />
+      <NameIcon theme={theme} tier={tier} role={role} />
       {verified && (
         <Badges color="text-primary-500" className={`flex-shrink-0 ${badgeClassName}`} />
       )}

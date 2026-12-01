@@ -144,12 +144,22 @@ export function normalizeTheme(theme) {
 }
 
 /**
- * Người dùng là quản trị viên (admin): API gửi `is_admin: true` trong
- * `profile_theme` của tác giả. Đọc thẳng từ theme gốc, không qua
- * `normalizeTheme` (cờ này không bao giờ được lưu cùng theme).
+ * Nhãn vai trò sau tên: "admin" ([QTV]), "teacher" ([GV]) hoặc null. API gửi
+ * `is_admin` / `is_teacher` trong `profile_theme` của tác giả. Đọc thẳng từ
+ * theme gốc, không qua `normalizeTheme` (cờ không bao giờ được lưu cùng theme).
  */
-export function isAdminTheme(theme) {
-  return !!theme && typeof theme === "object" && theme.is_admin === true;
+export function getStaffBadge(theme) {
+  if (!theme || typeof theme !== "object") return null;
+  if (theme.is_admin === true) return "admin";
+  if (theme.is_teacher === true) return "teacher";
+  return null;
+}
+
+/**
+ * Như `getStaffBadge`, từ `role` của tài khoản (trang cá nhân).
+ */
+export function staffBadgeForRole(role) {
+  return role === "admin" || role === "teacher" ? role : null;
 }
 
 /**

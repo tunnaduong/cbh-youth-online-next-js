@@ -1,6 +1,6 @@
-import { getNameIcon, getNameIconTier, isAdminTheme } from "@/lib/profileTheme";
+import { getNameIcon, getNameIconTier, getStaffBadge, staffBadgeForRole } from "@/lib/profileTheme";
 import MemberTierBadge from "@/components/ui/MemberTierBadge";
-import AdminBadge from "@/components/ui/AdminBadge";
+import StaffBadge from "@/components/ui/StaffBadge";
 
 /**
  * Biểu tượng nhỏ ngay sau tên người dùng (mốc Pro, 2000 điểm). Glyph do
@@ -14,16 +14,17 @@ import AdminBadge from "@/components/ui/AdminBadge";
  * Props:
  *   theme - `profile_theme` của người dùng từ API, hoặc null
  *   tier  - mốc của người dùng (id hoặc { id }) khi nó không nằm trong theme
- *   admin - true/false để ghi đè cờ `is_admin` của theme (nhãn [QTV])
+ *   role  - vai trò tài khoản ("admin"/"teacher"...) ghi đè cờ `is_admin` /
+ *           `is_teacher` của theme (nhãn [QTV] / [GV])
  *
  * Không có glyph thì vẽ biểu tượng của một mốc thành viên: mốc người dùng
  * Pro đã chọn (`name_icon_tier`), mặc định là mốc họ đang đạt.
  */
-export default function NameIcon({ theme, tier, admin, className = "" }) {
-  // Nhãn [QTV] của admin đi sau biểu tượng tên. `admin` (vd. từ
-  // `profile.role`) thắng cờ trong theme khi được truyền.
-  const isAdmin = admin ?? isAdminTheme(theme);
-  const badge = isAdmin ? <AdminBadge /> : null;
+export default function NameIcon({ theme, tier, role, className = "" }) {
+  // Nhãn [QTV] / [GV] đi sau biểu tượng tên. `role` (vd. `profile.role`)
+  // thắng cờ trong theme khi được truyền.
+  const staff = role !== undefined ? staffBadgeForRole(role) : getStaffBadge(theme);
+  const badge = staff ? <StaffBadge kind={staff} /> : null;
 
   const glyph = getNameIcon(theme);
   if (!glyph) {
