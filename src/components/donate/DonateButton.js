@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Modal, InputNumber, message } from "antd";
 import { Heart, X, Copy, Check } from "lucide-react";
 import { isInApp } from "@/utils/appMode";
+import { useChatContext } from "@/contexts/Support";
 
 // Same receiving account as the wallet deposit page (SePay). The transfer
 // content has no "MW" code and no 6+ digit number, so the SePay webhook
@@ -37,6 +38,8 @@ export default function DonateButton() {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(DEFAULT_AMOUNT);
   const [copied, setCopied] = useState(null);
+  // The chat widget opens in the same corner - step aside while it is open.
+  const { isOpen: chatOpen } = useChatContext() || {};
 
   useEffect(() => {
     setMounted(true);
@@ -47,7 +50,7 @@ export default function DonateButton() {
     } catch (e) {}
   }, []);
 
-  if (!mounted || hidden || inApp) return null;
+  if (!mounted || hidden || inApp || chatOpen) return null;
   if (HIDDEN_PREFIXES.some((p) => pathname.startsWith(p))) return null;
 
   const hideForAWhile = (e) => {
@@ -73,17 +76,17 @@ export default function DonateButton() {
   return (
     <>
       <div
-        className="group fixed left-4 z-40 transition-[bottom] duration-200"
+        className="group fixed right-4 z-40 transition-[bottom] duration-200"
         style={{ bottom: "calc(1rem + var(--bottom-cta-offset, 0px))" }}
       >
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Ủng hộ CBH Youth Online"
-          className="flex h-11 items-center gap-2 rounded-full border border-gray-200 bg-white px-3 text-rose-500 shadow-lg transition-all duration-200 hover:pr-4 dark:border-neutral-600 dark:bg-neutral-700 dark:text-rose-400"
+          className="flex h-11 min-w-[2.75rem] items-center justify-center rounded-full border border-gray-200 bg-white px-3 text-rose-500 shadow-lg transition-all duration-200 group-hover:pr-4 group-focus-within:pr-4 dark:border-neutral-600 dark:bg-neutral-700 dark:text-rose-400"
         >
           <Heart className="h-5 w-5 flex-shrink-0 fill-current" />
-          <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-900 transition-all duration-200 group-hover:max-w-[120px] group-focus-within:max-w-[120px] dark:text-neutral-100">
+          <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-900 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[120px] group-focus-within:ml-2 group-focus-within:max-w-[120px] dark:text-neutral-100">
             Ủng hộ
           </span>
         </button>
@@ -92,7 +95,7 @@ export default function DonateButton() {
           onClick={hideForAWhile}
           aria-label="Ẩn nút ủng hộ"
           title="Ẩn trong 7 ngày"
-          className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-gray-500 text-white transition-colors hover:bg-gray-700 group-hover:flex group-focus-within:flex dark:bg-neutral-500 dark:hover:bg-neutral-400"
+          className="absolute -left-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-gray-500 text-white transition-colors hover:bg-gray-700 group-hover:flex group-focus-within:flex dark:bg-neutral-500 dark:hover:bg-neutral-400"
         >
           <X className="h-3 w-3" />
         </button>
