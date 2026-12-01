@@ -440,7 +440,10 @@ export default function AdminShell({ children }) {
               </button>
             </Dropdown>
           </Header>
-          <Content style={{ minWidth: 0, maxWidth: "100%", width: "100%", overflowX: "hidden" }}>{children}</Content>
+          {/* overflowX: "clip" (not "hidden") prevents horizontal overflow without
+              forcing overflow-y: auto and creating a nested scroll container
+              that interferes with touch swiping in Android WebViews. */}
+          <Content style={{ minWidth: 0, maxWidth: "100%", width: "100%", overflowX: "clip" }}>{children}</Content>
         </Layout>
       </Layout>
     </ConfigProvider>
