@@ -75,9 +75,11 @@ axiosInstance.interceptors.response.use(
           // Also clear cookies
           const { removeAuthCookie } = require("@/utils/cookies");
           removeAuthCookie();
-          // Optionally reload the page to reflect the logout status
-          // window.location.reload();
-          if (window.location.pathname !== "/login")
+          // In the app's WebView the app owns the login: tell it, and it
+          // hands a fresh session over (one reload) instead of the visitor
+          // seeing the login form flash by and a second reload after it.
+          const { tellAppSignedOut } = require("@/utils/appMode");
+          if (!tellAppSignedOut() && window.location.pathname !== "/login")
             window.location.href = "/login";
         }
       }

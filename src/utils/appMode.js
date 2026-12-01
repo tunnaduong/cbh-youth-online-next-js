@@ -49,3 +49,23 @@ export function isChatLite() {
     return false;
   }
 }
+
+/**
+ * Inside the app's own WebView (not its in-app browser): the app owns the
+ * login there and hands a session over again when told the page is signed
+ * out (it listens for "cbh:signed-out", see the mobile repo's webSession.js).
+ * Returns true when the app was told, so the caller should not send the
+ * visitor to the site's login form.
+ */
+export function tellAppSignedOut() {
+  if (typeof window === "undefined") return false;
+  try {
+    if (!window.ReactNativeWebView || typeof window.ReactNativeWebView.postMessage !== "function") {
+      return false;
+    }
+    window.ReactNativeWebView.postMessage("cbh:signed-out");
+    return true;
+  } catch {
+    return false;
+  }
+}

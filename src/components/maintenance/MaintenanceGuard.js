@@ -14,13 +14,38 @@ export default function MaintenanceGuard({ initialDown = false, reloadOnRecover 
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
 
+  // Requests cut off because the page is being left (a navigation, the app
+  // reloading its WebView to hand a session over) fail like a dead network;
+  // they say nothing about the API, so they must not bring up this screen.
+  const leavingRef = useRef(false);
+  useEffect(() => {
+    const leaving = () => {
+      leavingRef.current = true;
+    };
+    const back = () => {
+      leavingRef.current = false;
+    };
+    window.addEventListener("pagehide", leaving);
+    window.addEventListener("beforeunload", leaving);
+    window.addEventListener("pageshow", back);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      window.removeEventListener("beforeunload", leaving);
+      window.removeEventListener("pageshow", back);
+    };
+  }, []);
+
   const verify = useCallback(async () => {
-    if (checkingRef.current) return;
+    if (checkingRef.current || leavingRef.current) return;
+    // /auth/* only passes a session along and moves on; a hiccup there is
+    // not worth a full-screen notice.
+    if (window.location.pathname.startsWith("/auth/")) return;
     checkingRef.current = true;
     setChecking(true);
     const alive = await checkApiAlive();
     checkingRef.current = false;
     setChecking(false);
+    if (leavingRef.current) return;
     setDown((wasDown) => {
       // Trong webview ứng dụng di động (game, admin, giftshop...), không tự tải lại trang khi mạng hồi phục
       // để tránh mất dữ liệu game hoặc form đang điền dở
