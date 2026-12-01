@@ -10,7 +10,7 @@ import { ADMIN_SESSION_KEY } from "../AdminShell";
 import * as Api from "@/app/Api";
 import { setAuthCookie, getAuthCookie } from "@/utils/cookies";
 import { getTwoFactorDeviceToken } from "@/utils/twoFactorDevice";
-import Turnstile from "@/components/auth/Turnstile";
+import Turnstile, { turnstileEnabled } from "@/components/auth/Turnstile";
 import { isStaffRole } from "@/utils/roles";
 
 // The admin page AdminShell sent us here from (?next=), limited to /admin
@@ -27,7 +27,8 @@ export default function AdminLoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   // Check if user is already logged in via cookies
   useEffect(() => {
@@ -36,7 +37,7 @@ export default function AdminLoginPage() {
       sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
       router.replace(getNextPath());
     } else {
-      setLoading(false);
+      setCheckingSession(false);
     }
   }, [router]);
 
@@ -45,11 +46,19 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    // Before the spinner replaces the form (and the Turnstile widget in it).
-    const turnstileToken = await turnstileRef.current?.take();
-    setLoading(true);
+    setSubmitting(true);
 
     try {
+      const turnstileToken = await turnstileRef.current?.take();
+      if (turnstileEnabled && !turnstileToken) {
+        turnstileRef.current?.showChallenge();
+        setError(
+          "Vui lòng xác nhận bạn không phải người máy ở ô Cloudflare bên trên rồi đăng nhập lại."
+        );
+        setSubmitting(false);
+        return;
+      }
+
       const response = await Api.loginRequest({
         username,
         password,
@@ -69,15 +78,17 @@ export default function AdminLoginPage() {
       const token = response?.data?.token || response?.token;
 
       if (!user || !token) {
+        turnstileRef.current?.reset();
         setError("Phản hồi từ server không hợp lệ.");
-        setLoading(false);
+        setSubmitting(false);
         return;
       }
 
       // Admins and teachers (same rights)
       if (!isStaffRole(user.role)) {
+        turnstileRef.current?.reset();
         setError("Tài khoản của bạn không có quyền truy cập quản trị viên.");
-        setLoading(false);
+        setSubmitting(false);
         return;
       }
 
@@ -88,13 +99,28 @@ export default function AdminLoginPage() {
 
       router.replace(getNextPath());
     } catch (err) {
-      const errorMessage = err.response?.data?.message || err.message || "Tên đăng nhập hoặc mật khẩu không đúng.";
+      const captchaError = Array.isArray(err.response?.data?.errors?.captcha)
+        ? err.response.data.errors.captcha[0]
+        : err.response?.data?.errors?.captcha;
+      const errorMessage =
+        captchaError ||
+        err.response?.data?.message ||
+        err.message ||
+        "Tên đăng nhập hoặc mật khẩu không đúng.";
+      const isCaptchaError =
+        Boolean(captchaError) ||
+        /người máy|robot|captcha|turnstile/i.test(errorMessage);
+      if (isCaptchaError) {
+        turnstileRef.current?.showChallenge();
+      } else {
+        turnstileRef.current?.reset();
+      }
       setError(errorMessage);
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  if (loading) {
+  if (checkingSession) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#eaf3ef] dark:bg-neutral-800">
         <div className="flex flex-col items-center gap-4">
@@ -135,7 +161,7 @@ export default function AdminLoginPage() {
               status={error ? "error" : ""}
               autoComplete="username"
               autoFocus
-              disabled={loading}
+              disabled={submitting}
             />
           </div>
 
@@ -150,7 +176,7 @@ export default function AdminLoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               status={error ? "error" : ""}
               autoComplete="current-password"
-              disabled={loading}
+              disabled={submitting}
             />
           </div>
 
@@ -160,12 +186,19 @@ export default function AdminLoginPage() {
             </p>
           )}
 
-          <Turnstile ref={turnstileRef} />
+          <Turnstile
+            ref={turnstileRef}
+            onVerified={() =>
+              setError((prev) =>
+                /người máy|robot|captcha|turnstile/i.test(prev) ? "" : prev
+              )
+            }
+          />
 
           <Button
             type="primary"
             htmlType="submit"
-            loading={loading}
+            loading={submitting}
             block
             style={{ background: "#319527", borderColor: "#319527", marginTop: 4 }}
             className="!font-semibold !py-5"

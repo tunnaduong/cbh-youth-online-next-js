@@ -10,12 +10,14 @@ import { Input } from "antd";
 import { UserOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
 import { signupRequest } from "../Api";
 import { useAuthContext } from "@/contexts/Support";
+import Turnstile, { turnstileEnabled } from "@/components/auth/Turnstile";
 
 function RegisterClientInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setCurrentUser, setUserToken, loggedIn } = useAuthContext();
   const manualRedirectRef = useRef(false);
+  const turnstileRef = useRef(null);
 
   // Replace individual state with data object like login page
   const [data, setData] = React.useState({
@@ -47,6 +49,7 @@ function RegisterClientInner() {
     e.preventDefault();
     setProcessing(true);
     setErrors({});
+    setError(null);
     manualRedirectRef.current = false; // Reset ref for new register attempt
 
     if (data.password !== data.password_confirmation) {
@@ -59,7 +62,19 @@ function RegisterClientInner() {
       // Get continue from current URL parameters
       const returnUrl = searchParams.get("continue");
 
+      const turnstileToken = await turnstileRef.current?.take();
+      if (turnstileEnabled && !turnstileToken) {
+        turnstileRef.current?.showChallenge();
+        setErrors({
+          captcha:
+            "Vui lòng xác nhận bạn không phải người máy ở ô Cloudflare bên trên rồi đăng ký lại.",
+        });
+        setProcessing(false);
+        return;
+      }
+
       const response = await signupRequest({
+        turnstile_token: turnstileToken || undefined,
         name: data.name,
         email: data.email,
         username: data.username,
@@ -90,12 +105,22 @@ function RegisterClientInner() {
     } catch (error) {
       setProcessing(false);
 
-      // Handle backend validation errors
-      if (error.response && error.response.data && error.response.data.errors) {
-        setErrors(error.response.data.errors);
-        console.log("err1", error.response.data.errors);
+      const resData = error.response?.data;
+      const isCaptchaError =
+        Boolean(resData?.errors?.captcha) ||
+        /người máy|robot|captcha|turnstile/i.test(resData?.message || "");
+      if (isCaptchaError) {
+        turnstileRef.current?.showChallenge();
       } else {
-        setError(error.response?.data?.message || error.message);
+        turnstileRef.current?.reset();
+      }
+
+      // Handle backend validation errors
+      if (resData?.errors) {
+        setErrors(resData.errors);
+        console.log("err1", resData.errors);
+      } else {
+        setError(resData?.message || error.message);
         console.log("err2", error);
       }
     }
@@ -219,6 +244,15 @@ function RegisterClientInner() {
                 </Link>
                 .
               </div>
+              <Turnstile
+                ref={turnstileRef}
+                onVerified={() =>
+                  setErrors((prev) =>
+                    prev.captcha ? { ...prev, captcha: undefined } : prev
+                  )
+                }
+              />
+              <InputError message={errors.captcha} />
               <CustomColorButton
                 bgColor={"#319527"}
                 block

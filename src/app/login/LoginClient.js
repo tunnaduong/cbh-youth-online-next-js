@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import CustomColorButton from "@/components/ui/CustomColorButton";
 import DeviceApprovalStep from "@/components/auth/DeviceApprovalStep";
-import Turnstile from "@/components/auth/Turnstile";
+import Turnstile, { turnstileEnabled } from "@/components/auth/Turnstile";
 import InputError from "@/components/ui/InputError";
 import { Checkbox, Input, message } from "antd";
 import { KeyOutlined, LockOutlined, SafetyOutlined, UserOutlined } from "@ant-design/icons";
@@ -343,6 +343,15 @@ function LoginClientInner() {
 
       // Usually ready by now: the check runs while the form is being filled.
       const turnstileToken = await turnstileRef.current?.take();
+      if (turnstileEnabled && !turnstileToken) {
+        turnstileRef.current?.showChallenge();
+        setErrors({
+          captcha:
+            "Vui lòng xác nhận bạn không phải người máy ở ô Cloudflare bên trên rồi đăng nhập lại.",
+        });
+        setProcessing(false);
+        return;
+      }
 
       // Make login request
       const response = await loginRequest({
@@ -383,10 +392,18 @@ function LoginClientInner() {
       }
     } catch (error) {
       setProcessing(false);
-      // A Turnstile token is good for one request.
-      turnstileRef.current?.reset();
 
       const data = error.response?.data;
+      const isCaptchaError =
+        Boolean(data?.errors?.captcha) ||
+        /người máy|robot|captcha|turnstile/i.test(data?.message || "");
+      if (isCaptchaError) {
+        turnstileRef.current?.showChallenge();
+      } else {
+        // A Turnstile token is good for one request.
+        turnstileRef.current?.reset();
+      }
+
       if (data?.banned) {
         setError(data.message);
       } else if (data?.errors) {
@@ -640,7 +657,14 @@ function LoginClientInner() {
                 <InputError message={errors.password} className="mt-2" />
               </div>
               {/* Takes no space unless Cloudflare asks for a click. */}
-              <Turnstile ref={turnstileRef} />
+              <Turnstile
+                ref={turnstileRef}
+                onVerified={() =>
+                  setErrors((prev) =>
+                    prev.captcha ? { ...prev, captcha: undefined } : prev
+                  )
+                }
+              />
               <InputError message={errors.captcha} />
               <CustomColorButton
                 bgColor={"#319527"}
