@@ -484,7 +484,7 @@ export default function AdminReportsPage() {
           <RangePicker value={dateRange} onChange={setDateRange} />
         </div>
 
-        <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-[#eef0ee] dark:border-neutral-700 shadow-[0_1px_2px_rgba(16,24,16,0.04)] overflow-hidden min-w-0 max-w-full w-full">
+        <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-[#eef0ee] dark:border-neutral-700 shadow-[0_1px_2px_rgba(16,24,16,0.04)] overflow-clip min-w-0 max-w-full w-full">
           <Table
             rowKey="id"
             columns={columns}

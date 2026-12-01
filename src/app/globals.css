@@ -1342,6 +1342,51 @@ body {
   }
 }
 
+/* Admin shell cards and navigation drawer/sider vertical scrolling on Android WebViews */
+.admin-shell .ant-card,
+.admin-shell .ant-card-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-nav-drawer .ant-drawer-content-wrapper {
+  height: 100% !important;
+  height: 100dvh !important;
+}
+
+.admin-nav-drawer .ant-drawer-wrapper-body {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.admin-nav-sider {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.admin-nav-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-sidebar-scroll {
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  overscroll-behavior-y: contain !important;
+}
+
+.admin-sidebar-scroll * {
+  touch-action: pan-y !important;
+}
+
 /* Ant Design Table smooth horizontal touch scrolling on mobile / small devices */
 .ant-table-wrapper,
 .ant-spin-nested-loading,
@@ -1372,7 +1417,9 @@ body {
 .ant-table-content th,
 .ant-table-body th,
 .ant-table-content td,
-.ant-table-body td {
+.ant-table-body td,
+.ant-table-content *,
+.ant-table-body * {
   touch-action: pan-x pan-y !important;
 }
 
@@ -1392,7 +1439,9 @@ body {
 .overflow-x-auto th,
 [class*="overflow-x-auto"] th,
 .overflow-x-auto td,
-[class*="overflow-x-auto"] td {
+[class*="overflow-x-auto"] td,
+.overflow-x-auto *,
+[class*="overflow-x-auto"] * {
   touch-action: pan-x pan-y !important;
 }
 
