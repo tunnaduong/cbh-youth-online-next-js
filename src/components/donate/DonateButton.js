@@ -72,7 +72,10 @@ export default function DonateButton() {
 
   return (
     <>
-      <div className="group fixed bottom-4 left-4 z-40">
+      <div
+        className="group fixed left-4 z-40 transition-[bottom] duration-200"
+        style={{ bottom: "calc(1rem + var(--bottom-cta-offset, 0px))" }}
+      >
         <button
           type="button"
           onClick={() => setOpen(true)}

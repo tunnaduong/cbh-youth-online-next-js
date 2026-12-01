@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { IoCloseCircle } from "react-icons/io5";
@@ -11,13 +11,34 @@ export default function BottomCTA() {
   const { currentUser } = useAuthContext();
   // Same value on server and client, so hydration matches
   const continueParam = encodeURIComponent(usePathname() || "/");
+  const ref = useRef(null);
+  const shown = !currentUser && isVisible;
 
-  if (currentUser || !isVisible) {
+  // Publish the bar's height so other fixed corner UI (the donate button)
+  // can sit above it instead of underneath.
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = ref.current;
+    if (!shown || !el) {
+      root.style.setProperty("--bottom-cta-offset", "0px");
+      return;
+    }
+    const update = () => root.style.setProperty("--bottom-cta-offset", `${el.offsetHeight}px`);
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.style.setProperty("--bottom-cta-offset", "0px");
+    };
+  }, [shown]);
+
+  if (!shown) {
     return null;
   }
 
   return (
-    <div className="dark:!bg-neutral-700 dark:!text-[#f3f4f6] !p-6 !px-2.5 bg-white fixed bottom-0 z-50 w-full shadow-lg rounded-t-xl">
+    <div ref={ref} className="dark:!bg-neutral-700 dark:!text-[#f3f4f6] !p-6 !px-2.5 bg-white fixed bottom-0 z-50 w-full shadow-lg rounded-t-xl">
       <div className="container-cta relative">
         {/* Close button */}
         <button
