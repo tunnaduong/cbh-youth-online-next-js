@@ -28,6 +28,17 @@ import {
   uploadFile,
 } from "@/app/Api";
 import axiosInstance from "@/services/api/AxiosCustom";
+
+const CLASS_GRADES = ["10", "11", "12"];
+const CLASS_MAJORS = ["Toán", "Lý", "Hóa", "Sinh", "Tin", "Văn", "Sử", "Địa", "Anh", "Nga"];
+// "10 Toán" / "10toán" -> { grade: "10", major: "Toán" }
+const parseClassName = (value) => {
+  const v = (value || "").trim();
+  const gm = v.match(/^(10|11|12)/);
+  const rest = v.replace(/^(10|11|12)\s*/, "").toLowerCase();
+  const major = CLASS_MAJORS.find((m) => m.toLowerCase() === rest) || "";
+  return { grade: gm ? gm[1] : "", major };
+};
 import TwoFactorSettings from "@/components/settings/TwoFactorSettings";
 import DeviceSessions from "@/components/settings/DeviceSessions";
 import PasskeySettings from "@/components/settings/PasskeySettings";
@@ -187,6 +198,7 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
     email: "",
     gender: "male",
     location: "",
+    class_name: "",
     bio: "",
     // Account settings
     full_name: "",
@@ -246,6 +258,7 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
                   ? "female"
                   : "male",
             location: fullUser?.profile?.location || "",
+            class_name: fullUser?.profile?.class_name || "",
             bio: fullUser?.profile?.bio || "",
             full_name: fullUser?.profile?.profile_name || "",
             date_of_birth:
@@ -284,6 +297,7 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
                   ? "female"
                   : "male",
             location: user?.profile?.location || "",
+            class_name: user?.profile?.class_name || "",
             bio: user?.profile?.bio || "",
             full_name: user?.profile?.profile_name || "",
             date_of_birth:
@@ -527,6 +541,14 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
       if (data.location && data.location !== userData?.profile?.location) {
         payload.location = data.location;
       }
+      // Only a complete class ("11 Toán") is sent; clearing sends null.
+      {
+        const { grade, major } = parseClassName(data.class_name);
+        const cls = grade && major ? `${grade} ${major}` : null;
+        if (cls !== (userData?.profile?.class_name || null)) {
+          payload.class_name = cls;
+        }
+      }
       if (data.bio !== undefined && data.bio !== userData?.profile?.bio) {
         payload.bio = data.bio;
       }
@@ -587,6 +609,8 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
       if (payload.location !== undefined)
         optimisticUpdates.location = payload.location;
       if (payload.bio !== undefined) optimisticUpdates.bio = payload.bio;
+      if (payload.class_name !== undefined)
+        optimisticUpdates.class_name = payload.class_name || "";
 
       // Update form data immediately
       if (Object.keys(optimisticUpdates).length > 0) {
@@ -718,6 +742,7 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
                 : prev.gender
             : prev.gender, // Keep optimistic value if server doesn't return gender
           location: mergedUser.profile?.location ?? prev.location,
+          class_name: mergedUser.profile?.class_name ?? prev.class_name,
           bio: mergedUser.profile?.bio ?? prev.bio,
           date_of_birth:
             mergedUser.profile?.birthday_raw || mergedUser.profile?.birthday
@@ -1006,6 +1031,38 @@ export default function SettingsClient({ initialUser, hasAuthError }) {
                     onChange={(e) => updateData("gender", e.target.value)}
                     className="text-gray-700 dark:text-gray-300"
                   />
+                </div>
+
+                {/* Class */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Lớp
+                  </label>
+                  {(() => {
+                    const { grade, major } = parseClassName(data.class_name);
+                    const setClass = (g, m) =>
+                      updateData("class_name", [g, m].filter(Boolean).join(" "));
+                    return (
+                      <div className="flex gap-2">
+                        <Select
+                          allowClear
+                          placeholder="Khối"
+                          value={grade || undefined}
+                          onChange={(g) => setClass(g, major)}
+                          options={CLASS_GRADES.map((g) => ({ value: g, label: `Khối ${g}` }))}
+                          className="w-32"
+                        />
+                        <Select
+                          allowClear
+                          placeholder="Chuyên"
+                          value={major || undefined}
+                          onChange={(m) => setClass(grade, m)}
+                          options={CLASS_MAJORS.map((m) => ({ value: m, label: `Chuyên ${m}` }))}
+                          className="flex-1"
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Location */}
