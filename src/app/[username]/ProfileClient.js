@@ -92,8 +92,8 @@ export default function ProfileClient({ initialProfile, activeTab, username }) {
       cover_photo_url: user.profile?.cover_photo_url || null,
       theme: user.profile?.theme || null,
       member_tier: user.member_tier || user.profile?.member_tier || null,
-      // "admin" / "teacher" → nhãn [QTV] / [GV] cạnh tên.
-      role: user.role || user.profile?.role || null,
+      // "admin" / "teacher" / "ai" (Yoyo AI) → nhãn [QTV] / [GV] / [AI] cạnh tên.
+      role: user.is_ai || user.profile?.is_ai ? "ai" : user.role || user.profile?.role || null,
       points_milestones: user.points_milestones || user.profile?.points_milestones || [],
       stats: {
         posts: user.stats?.posts_count || user.stats?.posts || 0,

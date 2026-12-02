@@ -161,7 +161,7 @@ export function getStaffBadge(theme) {
  * Như `getStaffBadge`, từ `role` của tài khoản (trang cá nhân).
  */
 export function staffBadgeForRole(role) {
-  return role === "admin" || role === "teacher" ? role : null;
+  return role === "admin" || role === "teacher" || role === "ai" ? role : null;
 }
 
 /**
