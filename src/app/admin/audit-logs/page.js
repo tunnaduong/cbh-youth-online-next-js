@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Modal, Select, Tag, message } from "antd";
+import { Button, Modal, Select, Tag, Tooltip, message } from "antd";
+import { CopyOutlined } from "@ant-design/icons";
 import ResourceTable, { fmtDate, errMsg, UserLink } from "../_components/ResourceTable";
 import {
   adminGetAuditLogs,
@@ -87,13 +88,86 @@ const ACTIONS = {
   RATE_STUDY_MATERIAL: "Đánh giá tài liệu",
   SUBMIT_STUDENT_VERIFICATION: "Gửi xác minh học sinh",
   UPDATE_NOTIFICATION_SETTINGS: "Đổi cài đặt thông báo",
+  SUBMIT_CONFESSION: "Gửi confession",
   ADMIN_CHANGE_APP_ICON: "Thay đổi biểu tượng ứng dụng (App Icon)",
   ADMIN_FORCE_OTA_UPDATE: "Bắt buộc nâng cấp ứng dụng (Force OTA)",
 };
 
 const TARGETS = { profile: "Hồ sơ", topic: "Bài viết", account: "Tài khoản" };
+const PLATFORM_LABEL = { web: "Web", ios: "iOS", android: "Android" };
 
 const actionLabel = (type) => ACTIONS[type] || type;
+
+async function copyTextToClipboard(text) {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
+}
+
+function AuditDeviceSummary({ log }) {
+  const client = log?.client_meta?.client;
+  const server = log?.client_meta?.server;
+  const country = server?.cf_ipcountry;
+  const clientId = client?.client_id || server?.client_headers?.client_id;
+  const fingerprint = client?.fingerprint || server?.client_headers?.fingerprint;
+  const deviceText = log?.device_info || log?.user_agent || null;
+
+  if (!log?.platform && !log?.ip_address && !deviceText && !clientId && !fingerprint) {
+    return <span className="text-gray-400">-</span>;
+  }
+
+  return (
+    <div className="flex max-w-[260px] flex-col gap-0.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1">
+        {log?.platform && (
+          <Tag className="mr-0 text-[11px]">
+            {PLATFORM_LABEL[log.platform] || log.platform}
+          </Tag>
+        )}
+        {fingerprint && (
+          <Tag className="mr-0 font-mono text-[10px]" color="geekblue">
+            FP:{String(fingerprint).slice(0, 8)}
+          </Tag>
+        )}
+        {clientId && (
+          <Tag className="mr-0 font-mono text-[10px]">
+            CID:{String(clientId).slice(0, 8)}
+          </Tag>
+        )}
+      </div>
+      {log?.ip_address && (
+        <div className="truncate font-mono text-[11px] text-gray-600 dark:text-gray-300" title={log.ip_address}>
+          IP: {log.ip_address}
+          {country ? ` (${country})` : ""}
+        </div>
+      )}
+      {deviceText && (
+        <Tooltip title={deviceText}>
+          <div className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+            {deviceText}
+          </div>
+        </Tooltip>
+      )}
+      {log?.user_agent && log?.device_info && (
+        <Tooltip title={log.user_agent}>
+          <div className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
+            UA: {log.user_agent}
+          </div>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
 
 function show(value) {
   if (value === null || value === undefined || value === "") return "-";
@@ -179,6 +253,16 @@ export default function AdminAuditLogsPage() {
       },
     },
     {
+      title: "Thiết bị / IP",
+      key: "device_info",
+      width: 260,
+      render: (_, log) => (
+        <button type="button" className="text-left" onClick={() => setDetail(log)}>
+          <AuditDeviceSummary log={log} />
+        </button>
+      ),
+    },
+    {
       title: "Trạng thái",
       key: "status",
       render: (_, log) => (
@@ -220,12 +304,18 @@ export default function AdminAuditLogsPage() {
         fetcher={adminGetAuditLogs}
         columns={columns}
         filters={[
-          { key: "search", type: "search", placeholder: "Username hoặc ID người dùng" },
+          { key: "search", type: "search", placeholder: "Username, ID, IP, User-Agent, thiết bị, fingerprint..." },
           {
             key: "action_type",
             type: "select",
             placeholder: "Hành động",
             options: actionTypes.map((value) => ({ value, label: actionLabel(value) })),
+          },
+          {
+            key: "platform",
+            type: "select",
+            placeholder: "Nền tảng",
+            options: Object.entries(PLATFORM_LABEL).map(([value, label]) => ({ value, label })),
           },
           {
             key: "status",
@@ -250,6 +340,144 @@ export default function AdminAuditLogsPage() {
               {detail.actor?.username ? ` · thực hiện bởi @${detail.actor.username}` : ""}
               {detail.target_type ? ` · ${TARGETS[detail.target_type] || detail.target_type} #${detail.target_id}` : ""}
             </p>
+            {(detail.ip_address || detail.user_agent || detail.device_info || detail.platform || detail.client_meta) && (
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs dark:border-neutral-600 dark:bg-neutral-800">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">
+                    Thiết bị &amp; Log (IP, User-Agent, Metadata)
+                  </span>
+                  <Button
+                    size="small"
+                    icon={<CopyOutlined />}
+                    onClick={async () => {
+                      try {
+                        await copyTextToClipboard(
+                          JSON.stringify(
+                            {
+                              id: detail.id,
+                              action_type: detail.action_type,
+                              user: detail.user ?? null,
+                              actor: detail.actor ?? null,
+                              platform: detail.platform ?? null,
+                              ip_address: detail.ip_address ?? null,
+                              device_info: detail.device_info ?? null,
+                              user_agent: detail.user_agent ?? null,
+                              client_meta: detail.client_meta ?? null,
+                            },
+                            null,
+                            2
+                          )
+                        );
+                        message.success("Đã copy toàn bộ log thiết bị!");
+                      } catch {
+                        message.error("Không thể copy tự động.");
+                      }
+                    }}
+                  >
+                    Copy log
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1 text-gray-600 dark:text-gray-300">
+                  <div>
+                    <span className="font-medium">Tài khoản đăng nhập: </span>
+                    {detail.user || detail.client_meta?.auth ? (
+                      <>
+                        {detail.user ? (
+                          <UserLink user={detail.user} userId={detail.user.id} />
+                        ) : (
+                          <span>@{detail.client_meta.auth.username || "?"}</span>
+                        )}
+                        {(detail.user?.profile_name || detail.client_meta?.auth?.profile_name)
+                          ? ` (${detail.user?.profile_name || detail.client_meta?.auth?.profile_name})`
+                          : ""}
+                        {detail.client_meta?.auth?.class_name ? ` · Lớp ${detail.client_meta.auth.class_name}` : ""}
+                        {(detail.user?.id || detail.client_meta?.auth?.user_id)
+                          ? ` · ID #${detail.user?.id || detail.client_meta?.auth?.user_id}`
+                          : ""}
+                        {(detail.user?.email || detail.client_meta?.auth?.email)
+                          ? ` · ${detail.user?.email || detail.client_meta?.auth?.email}`
+                          : ""}
+                        {detail.client_meta?.auth?.role ? ` · ${detail.client_meta.auth.role}` : ""}
+                        {detail.client_meta?.auth?.login_method ? ` · qua ${detail.client_meta.auth.login_method}` : ""}
+                      </>
+                    ) : (
+                      <span className="text-gray-400">Khách (chưa đăng nhập)</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="font-medium">Nền tảng: </span>
+                    {PLATFORM_LABEL[detail.platform] || detail.platform || "-"}
+                    {detail.client_meta?.server?.cf_ipcountry ? ` · ${detail.client_meta.server.cf_ipcountry}` : ""}
+                    {detail.client_meta?.server?.cf_ipcity ? ` (${detail.client_meta.server.cf_ipcity})` : ""}
+                    {detail.client_meta?.server?.cf_asn ? ` · ASN ${detail.client_meta.server.cf_asn}` : ""}
+                  </div>
+                  <div>
+                    <span className="font-medium">Địa chỉ IP: </span>
+                    <span className="font-mono break-all">{detail.ip_address || "-"}</span>
+                  </div>
+                  {(detail.client_meta?.client?.client_id || detail.client_meta?.server?.client_headers?.client_id) && (
+                    <div>
+                      <span className="font-medium">Client ID: </span>
+                      <span className="font-mono break-all">
+                        {detail.client_meta?.client?.client_id || detail.client_meta?.server?.client_headers?.client_id}
+                      </span>
+                    </div>
+                  )}
+                  {(detail.client_meta?.client?.fingerprint || detail.client_meta?.server?.client_headers?.fingerprint) && (
+                    <div>
+                      <span className="font-medium">Device Fingerprint: </span>
+                      <span className="font-mono">
+                        {detail.client_meta?.client?.fingerprint || detail.client_meta?.server?.client_headers?.fingerprint}
+                      </span>
+                    </div>
+                  )}
+                  {detail.device_info && (
+                    <div className="break-all">
+                      <span className="font-medium">Thiết bị: </span>
+                      {detail.device_info}
+                    </div>
+                  )}
+                  {detail.client_meta?.client?.webgl?.unmasked_renderer && (
+                    <div className="break-all">
+                      <span className="font-medium">GPU / Phần cứng: </span>
+                      {detail.client_meta.client.webgl.unmasked_renderer}
+                      {detail.client_meta.client.hardware_concurrency
+                        ? ` · ${detail.client_meta.client.hardware_concurrency} CPU`
+                        : ""}
+                      {detail.client_meta.client.device_memory
+                        ? ` · ${detail.client_meta.client.device_memory}GB RAM`
+                        : ""}
+                      {detail.client_meta.client.timezone ? ` · ${detail.client_meta.client.timezone}` : ""}
+                    </div>
+                  )}
+                  {Array.isArray(detail.client_meta?.client?.account_hints?.saved_accounts) &&
+                    detail.client_meta.client.account_hints.saved_accounts.length > 0 && (
+                      <div className="break-all">
+                        <span className="font-medium">Tài khoản từng lưu trên thiết bị: </span>
+                        {detail.client_meta.client.account_hints.saved_accounts
+                          .map((a) => `${a.username ? `@${a.username}` : "?"} (#${a.id ?? "?"})`)
+                          .join(", ")}
+                      </div>
+                    )}
+                  {detail.user_agent && (
+                    <div className="break-all font-mono text-[11px]">
+                      <span className="font-sans font-medium">User-Agent: </span>
+                      {detail.user_agent}
+                    </div>
+                  )}
+                  {detail.client_meta && (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer font-medium text-primary-600 dark:text-[#6bcf60]">
+                        Xem toàn bộ metadata chi tiết (client &amp; server headers)
+                      </summary>
+                      <pre className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-gray-200 bg-white p-2 font-mono text-[11px] text-gray-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-200">
+                        {JSON.stringify(detail.client_meta, null, 2)}
+                      </pre>
+                    </details>
+                  )}
+                </div>
+              </div>
+            )}
             {changedFields.length === 0 ? (
               <p className="text-gray-500 dark:text-gray-400">Hành động này không kèm dữ liệu thay đổi.</p>
             ) : (

@@ -7,6 +7,7 @@ import { Bug, CheckCircle2, ImagePlus, Lightbulb, Mail, MessageSquare } from "lu
 import { useAuthContext } from "@/contexts/Support";
 import { submitFeedback } from "@/app/Api";
 import { uploadInlineImage } from "@/utils/imageUpload";
+import { collectFullClientTelemetry } from "@/utils/clientTelemetry";
 import SortableImageGrid, { arrayMove } from "@/components/ui/SortableImageGrid";
 
 const { TextArea } = Input;
@@ -26,11 +27,6 @@ const PLACEHOLDERS = {
   other: "Chia sẻ với chúng mình điều bạn muốn nói...",
 };
 
-function deviceInfo() {
-  if (typeof navigator === "undefined") return null;
-  return `${navigator.userAgent} | ${window.innerWidth}x${window.innerHeight}`.slice(0, 255);
-}
-
 export default function FeedbackClient() {
   const { loggedIn, currentUser } = useAuthContext();
   const [type, setType] = useState("bug");
@@ -42,6 +38,7 @@ export default function FeedbackClient() {
   const [done, setDone] = useState(false);
   const [pageUrl, setPageUrl] = useState(null);
   const fileInputRef = useRef(null);
+  const pageLoadedAtRef = useRef(Date.now());
 
   // The page someone was on when they hit "Góp ý" is the most useful context
   // for a bug report.
@@ -84,13 +81,17 @@ export default function FeedbackClient() {
 
     setSubmitting(true);
     try {
+      const { deviceInfo, clientMeta } = await collectFullClientTelemetry({
+        pageLoadedAt: pageLoadedAtRef.current,
+      });
       await submitFeedback({
         type,
         content: content.trim(),
         image_urls: images.map((i) => i.url),
         contact_email: email.trim() || undefined,
         platform: "web",
-        device_info: deviceInfo(),
+        device_info: deviceInfo ? deviceInfo.slice(0, 255) : undefined,
+        client_meta: clientMeta || undefined,
         page_url: pageUrl ? pageUrl.slice(0, 500) : undefined,
       });
       setDone(true);

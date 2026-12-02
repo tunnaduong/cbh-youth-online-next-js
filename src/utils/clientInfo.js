@@ -4,6 +4,7 @@
  */
 
 import { isSessionFromApp } from "@/utils/cookies";
+import { getCompactTelemetryHeaders } from "@/utils/clientTelemetry";
 
 // The mobile app's WebViews append this to their user agent.
 const APP_WEBVIEW_UA = /CBHYouthApp\//;
@@ -83,5 +84,8 @@ export function getClientHeaders() {
   if (!cached[key]) {
     cached[key] = clientHeadersFromUserAgent(navigator.userAgent || "", { fromApp });
   }
-  return cached[key];
+  return {
+    ...cached[key],
+    ...getCompactTelemetryHeaders(),
+  };
 }

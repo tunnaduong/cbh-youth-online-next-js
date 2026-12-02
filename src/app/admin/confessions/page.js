@@ -68,9 +68,15 @@ const CATEGORY_OPTIONS = CONFESSION_CATEGORIES.map((c) => ({
 const PLATFORM_LABEL = { web: "Web", ios: "iOS", android: "Android" };
 
 function ConfessionDeviceSummary({ item }) {
-  const country = item?.client_meta?.server?.cf_ipcountry;
+  const client = item?.client_meta?.client;
+  const server = item?.client_meta?.server;
+  const country = server?.cf_ipcountry;
+  const clientId = client?.client_id || server?.client_headers?.client_id;
+  const fingerprint = client?.fingerprint || server?.client_headers?.fingerprint;
+  const savedAccounts = client?.account_hints?.saved_accounts;
   const deviceText = item?.device_info || item?.user_agent || null;
   const hasUser = Boolean(item?.user_id || item?.user);
+  const profileName = item?.user?.profile?.profile_name || item?.client_meta?.auth?.profile_name;
 
   return (
     <div className="flex max-w-[260px] flex-col gap-0.5 text-xs">
@@ -79,9 +85,27 @@ function ConfessionDeviceSummary({ item }) {
         {hasUser ? (
           <span className="inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400">
             <UserLink user={item.user} userId={item.user_id} />
+            {profileName ? <span className="text-[11px] font-normal text-gray-500 dark:text-gray-400">({profileName})</span> : null}
           </span>
         ) : (
-          <span className="text-gray-400 dark:text-gray-500">Khách</span>
+          <>
+            <span className="text-gray-400 dark:text-gray-500">Khách</span>
+            {Array.isArray(savedAccounts) && savedAccounts.length > 0 && (
+              <Tag color="orange" className="mr-0 text-[10px]">
+                Có TK lưu
+              </Tag>
+            )}
+          </>
+        )}
+        {fingerprint && (
+          <Tag color="geekblue" className="mr-0 font-mono text-[10px]">
+            FP:{String(fingerprint).slice(0, 8)}
+          </Tag>
+        )}
+        {clientId && (
+          <Tag className="mr-0 font-mono text-[10px]">
+            CID:{String(clientId).slice(0, 8)}
+          </Tag>
         )}
       </div>
       {item?.ip_address && (
@@ -618,6 +642,63 @@ function ReviewModal({
             />
           </div>
 
+          {(() => {
+            const originalText = item.original_content ?? null;
+            if (!originalText) return null;
+            const isEditedFromOriginal = originalText.trim() !== (content || "").trim();
+            if (isEditedFromOriginal) {
+              return (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs dark:border-amber-700/60 dark:bg-amber-950/30">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-amber-800 dark:text-amber-200">
+                        Nội dung gốc người dùng gửi
+                      </span>
+                      <Tag color="orange" className="mr-0 text-[10px]">
+                        Chỉ hiện trong admin · không đăng Facebook
+                      </Tag>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="small"
+                        icon={<CopyOutlined />}
+                        onClick={async () => {
+                          try {
+                            await copyTextToClipboard(originalText);
+                            message.success("Đã copy nội dung gốc!");
+                          } catch {
+                            message.error("Không thể copy tự động.");
+                          }
+                        }}
+                      >
+                        Copy bản gốc
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => setContent(originalText)}
+                      >
+                        Khôi phục bản gốc
+                      </Button>
+                    </div>
+                  </div>
+                  <pre className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-gray-800 dark:text-gray-200">
+                    {originalText}
+                  </pre>
+                </div>
+              );
+            }
+            return (
+              <details className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs dark:border-neutral-600 dark:bg-neutral-800">
+                <summary className="cursor-pointer font-medium text-gray-600 dark:text-gray-300">
+                  Nội dung gốc người dùng gửi (chỉ lưu trong admin, không đăng Facebook)
+                </summary>
+                <pre className="mt-2 mb-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-gray-800 dark:text-gray-200">
+                  {originalText}
+                </pre>
+              </details>
+            );
+          })()}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
@@ -757,8 +838,13 @@ function ReviewModal({
                 {item.user_id || item.user ? (
                   <>
                     <UserLink user={item.user} userId={item.user_id} />
-                    {item.user_id ? ` (ID #${item.user_id})` : ""}
+                    {(item.user?.profile?.profile_name || item.client_meta?.auth?.profile_name)
+                      ? ` (${item.user?.profile?.profile_name || item.client_meta?.auth?.profile_name})`
+                      : ""}
+                    {item.client_meta?.auth?.class_name ? ` · Lớp ${item.client_meta.auth.class_name}` : ""}
+                    {item.user_id ? ` · ID #${item.user_id}` : ""}
                     {item.user?.email ? ` · ${item.user.email}` : ""}
+                    {item.client_meta?.auth?.login_method ? ` · qua ${item.client_meta.auth.login_method}` : ""}
                   </>
                 ) : (
                   <span className="text-gray-400">Khách (chưa đăng nhập)</span>
@@ -773,12 +859,50 @@ function ReviewModal({
                 <span className="font-medium">Địa chỉ IP: </span>
                 <span className="font-mono break-all">{item.ip_address || "-"}</span>
               </div>
+              {(item.client_meta?.client?.client_id || item.client_meta?.server?.client_headers?.client_id) && (
+                <div>
+                  <span className="font-medium">Client ID: </span>
+                  <span className="font-mono break-all">
+                    {item.client_meta?.client?.client_id || item.client_meta?.server?.client_headers?.client_id}
+                  </span>
+                </div>
+              )}
+              {(item.client_meta?.client?.fingerprint || item.client_meta?.server?.client_headers?.fingerprint) && (
+                <div>
+                  <span className="font-medium">Device Fingerprint: </span>
+                  <span className="font-mono">
+                    {item.client_meta?.client?.fingerprint || item.client_meta?.server?.client_headers?.fingerprint}
+                  </span>
+                </div>
+              )}
               {item.device_info && (
                 <div className="break-all">
                   <span className="font-medium">Thiết bị: </span>
                   {item.device_info}
                 </div>
               )}
+              {item.client_meta?.client?.webgl?.unmasked_renderer && (
+                <div className="break-all">
+                  <span className="font-medium">GPU / Phần cứng: </span>
+                  {item.client_meta.client.webgl.unmasked_renderer}
+                  {item.client_meta.client.hardware_concurrency
+                    ? ` · ${item.client_meta.client.hardware_concurrency} CPU`
+                    : ""}
+                  {item.client_meta.client.device_memory
+                    ? ` · ${item.client_meta.client.device_memory}GB RAM`
+                    : ""}
+                  {item.client_meta.client.timezone ? ` · ${item.client_meta.client.timezone}` : ""}
+                </div>
+              )}
+              {Array.isArray(item.client_meta?.client?.account_hints?.saved_accounts) &&
+                item.client_meta.client.account_hints.saved_accounts.length > 0 && (
+                  <div className="break-all">
+                    <span className="font-medium">Tài khoản từng lưu trên thiết bị: </span>
+                    {item.client_meta.client.account_hints.saved_accounts
+                      .map((a) => `${a.username ? `@${a.username}` : "?"}${a.profile_name ? ` (${a.profile_name})` : ""} (#${a.id ?? "?"})`)
+                      .join(", ")}
+                  </div>
+                )}
               {item.user_agent && (
                 <div className="break-all font-mono text-[11px]">
                   <span className="font-sans font-medium">User-Agent: </span>
@@ -1058,33 +1182,65 @@ export default function AdminConfessionsPage() {
     {
       title: "Nội dung",
       dataIndex: "content",
-      render: (v, r) => (
-        <button
-          type="button"
-          className="max-w-[360px] text-left"
-          onClick={() => setSelectedItem(r)}
-        >
-          <div className="line-clamp-2 whitespace-pre-wrap text-sm">{v}</div>
-          {r.image_urls?.length > 0 && (
-            <div className="mt-1 text-xs text-gray-400">
-              {r.image_urls.length} ảnh đính kèm
+      render: (v, r) => {
+        const isEdited =
+          Boolean(r.original_content) &&
+          r.original_content.trim() !== (v || "").trim();
+        return (
+          <button
+            type="button"
+            className="max-w-[360px] text-left"
+            onClick={() => setSelectedItem(r)}
+          >
+            <div className="line-clamp-2 whitespace-pre-wrap text-sm">{v}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {isEdited && (
+                <Tooltip title={`Bản gốc: ${r.original_content}`}>
+                  <Tag color="orange" className="mr-0 text-[10px]">
+                    Đã biên tập
+                  </Tag>
+                </Tooltip>
+              )}
+              {r.image_urls?.length > 0 && (
+                <span className="text-xs text-gray-400">
+                  {r.image_urls.length} ảnh đính kèm
+                </span>
+              )}
             </div>
-          )}
-        </button>
-      ),
+          </button>
+        );
+      },
     },
     {
       title: "Người gửi",
       dataIndex: "author_alias",
-      width: 140,
-      render: (v) =>
-        v ? (
-          <span className="inline-block max-w-[130px] truncate" title={v}>
-            {v}
-          </span>
-        ) : (
-          <Tag>Ẩn danh</Tag>
-        ),
+      width: 150,
+      render: (v, r) => {
+        const hasUser = Boolean(r.user_id || r.user);
+        const profileName = r.user?.profile?.profile_name || r.client_meta?.auth?.profile_name;
+        return (
+          <div className="flex flex-col gap-0.5 text-xs">
+            {v ? (
+              <span className="inline-block max-w-[140px] truncate" title={v}>
+                {v}
+              </span>
+            ) : (
+              <div>
+                <Tag>Ẩn danh</Tag>
+              </div>
+            )}
+            {hasUser && (
+              <div className="truncate text-[11px] text-blue-600 dark:text-blue-400">
+                <span className="text-gray-400 dark:text-gray-500">TK: </span>
+                <UserLink user={r.user} userId={r.user_id} />
+                {profileName ? (
+                  <span className="text-gray-500 dark:text-gray-400"> ({profileName})</span>
+                ) : null}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Device info",
