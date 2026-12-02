@@ -33,7 +33,7 @@ import {
   FacebookOutlined,
   SendOutlined,
 } from "@ant-design/icons";
-import ResourceTable, { fmtDate, errMsg } from "../_components/ResourceTable";
+import ResourceTable, { UserLink, fmtDate, errMsg } from "../_components/ResourceTable";
 import {
   adminApproveConfession,
   adminDeleteConfession,
@@ -64,6 +64,49 @@ const CATEGORY_OPTIONS = CONFESSION_CATEGORIES.map((c) => ({
   value: c.value,
   label: c.label,
 }));
+
+const PLATFORM_LABEL = { web: "Web", ios: "iOS", android: "Android" };
+
+function ConfessionDeviceSummary({ item }) {
+  const country = item?.client_meta?.server?.cf_ipcountry;
+  const deviceText = item?.device_info || item?.user_agent || null;
+  const hasUser = Boolean(item?.user_id || item?.user);
+
+  return (
+    <div className="flex max-w-[260px] flex-col gap-0.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1">
+        <Tag className="mr-0 text-[11px]">{PLATFORM_LABEL[item?.platform] || item?.platform || "-"}</Tag>
+        {hasUser ? (
+          <span className="inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400">
+            <UserLink user={item.user} userId={item.user_id} />
+          </span>
+        ) : (
+          <span className="text-gray-400 dark:text-gray-500">Khách</span>
+        )}
+      </div>
+      {item?.ip_address && (
+        <div className="truncate font-mono text-[11px] text-gray-600 dark:text-gray-300" title={item.ip_address}>
+          IP: {item.ip_address}
+          {country ? ` (${country})` : ""}
+        </div>
+      )}
+      {deviceText && (
+        <Tooltip title={deviceText}>
+          <div className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+            {deviceText}
+          </div>
+        </Tooltip>
+      )}
+      {item?.user_agent && item?.device_info && (
+        <Tooltip title={item.user_agent}>
+          <div className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
+            UA: {item.user_agent}
+          </div>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
 
 function resolveImageUrl(url) {
   if (!url) return "";
@@ -672,6 +715,89 @@ function ReviewModal({
             />
           </div>
 
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs dark:border-neutral-600 dark:bg-neutral-800">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-semibold text-gray-700 dark:text-gray-200">
+                Device info &amp; Log người gửi
+              </span>
+              {(item.client_meta || item.user_agent || item.ip_address || item.device_info) && (
+                <Button
+                  size="small"
+                  icon={<CopyOutlined />}
+                  onClick={async () => {
+                    try {
+                      await copyTextToClipboard(
+                        JSON.stringify(
+                          {
+                            user_id: item.user_id ?? null,
+                            user: item.user ?? null,
+                            platform: item.platform ?? null,
+                            ip_address: item.ip_address ?? null,
+                            device_info: item.device_info ?? null,
+                            user_agent: item.user_agent ?? null,
+                            client_meta: item.client_meta ?? null,
+                          },
+                          null,
+                          2
+                        )
+                      );
+                      message.success("Đã copy toàn bộ Device info!");
+                    } catch {
+                      message.error("Không thể copy tự động.");
+                    }
+                  }}
+                >
+                  Copy log
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-col gap-1 text-gray-600 dark:text-gray-300">
+              <div>
+                <span className="font-medium">Tài khoản đăng nhập: </span>
+                {item.user_id || item.user ? (
+                  <>
+                    <UserLink user={item.user} userId={item.user_id} />
+                    {item.user_id ? ` (ID #${item.user_id})` : ""}
+                    {item.user?.email ? ` · ${item.user.email}` : ""}
+                  </>
+                ) : (
+                  <span className="text-gray-400">Khách (chưa đăng nhập)</span>
+                )}
+              </div>
+              <div>
+                <span className="font-medium">Nền tảng: </span>
+                {PLATFORM_LABEL[item.platform] || item.platform || "-"}
+                {item.client_meta?.server?.cf_ipcountry ? ` · Quốc gia: ${item.client_meta.server.cf_ipcountry}` : ""}
+              </div>
+              <div>
+                <span className="font-medium">Địa chỉ IP: </span>
+                <span className="font-mono break-all">{item.ip_address || "-"}</span>
+              </div>
+              {item.device_info && (
+                <div className="break-all">
+                  <span className="font-medium">Thiết bị: </span>
+                  {item.device_info}
+                </div>
+              )}
+              {item.user_agent && (
+                <div className="break-all font-mono text-[11px]">
+                  <span className="font-sans font-medium">User-Agent: </span>
+                  {item.user_agent}
+                </div>
+              )}
+              {item.client_meta && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer font-medium text-primary-600 dark:text-[#6bcf60]">
+                    Xem toàn bộ metadata chi tiết (client &amp; server headers)
+                  </summary>
+                  <pre className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-gray-200 bg-white p-2 font-mono text-[11px] text-gray-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-200">
+                    {JSON.stringify(item.client_meta, null, 2)}
+                  </pre>
+                </details>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span>Gửi lúc: {fmtDate(item.created_at)}</span>
             {item.reviewed_at && (
@@ -961,6 +1087,16 @@ export default function AdminConfessionsPage() {
         ),
     },
     {
+      title: "Device info",
+      key: "device_info",
+      width: 260,
+      render: (_, r) => (
+        <button type="button" className="text-left" onClick={() => setSelectedItem(r)}>
+          <ConfessionDeviceSummary item={r} />
+        </button>
+      ),
+    },
+    {
       title: "Trạng thái",
       dataIndex: "status",
       width: 180,
@@ -1167,7 +1303,7 @@ export default function AdminConfessionsPage() {
           },
         }}
         filters={[
-          { key: "search", type: "search", placeholder: "Tìm nội dung, bút danh, mã #CBHCFS..." },
+          { key: "search", type: "search", placeholder: "Tìm nội dung, bút danh, IP, thiết bị, username, #CBHCFS..." },
           { key: "status", type: "select", placeholder: "Trạng thái", options: STATUS_OPTIONS },
           { key: "category", type: "select", placeholder: "Chủ đề", options: CATEGORY_OPTIONS },
         ]}

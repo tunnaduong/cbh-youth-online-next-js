@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { submitConfession } from "@/app/Api";
 import { compressImageForUpload } from "@/utils/imageUpload";
+import { clientHeadersFromUserAgent } from "@/utils/clientInfo";
+import { isInApp } from "@/utils/appMode";
 import SortableImageGrid, { arrayMove } from "@/components/ui/SortableImageGrid";
 import {
   CONFESSION_CATEGORIES,
@@ -47,6 +49,74 @@ const CATEGORY_ICONS = {
 };
 
 const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/i;
+
+function collectConfessionDevicePayload() {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return { deviceInfo: null, clientMeta: null };
+  }
+
+  const ua = navigator.userAgent || "";
+  const clientHeaders = clientHeadersFromUserAgent(ua);
+  const os = clientHeaders["X-Device-Name"] ? decodeURIComponent(clientHeaders["X-Device-Name"]) : "";
+  const browser = clientHeaders["X-Device-Model"] ? decodeURIComponent(clientHeaders["X-Device-Model"]) : "";
+  const viewport = `${window.innerWidth}x${window.innerHeight}`;
+  const screenSize = window.screen ? `${window.screen.width}x${window.screen.height}` : null;
+  let timezone = null;
+  try {
+    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {}
+
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const uaData = navigator.userAgentData
+    ? {
+        mobile: navigator.userAgentData.mobile,
+        platform: navigator.userAgentData.platform || null,
+        brands: Array.isArray(navigator.userAgentData.brands)
+          ? navigator.userAgentData.brands.map((b) => `${b.brand} ${b.version}`).slice(0, 6)
+          : null,
+      }
+    : null;
+
+  const summaryParts = [
+    [os, browser].filter(Boolean).join(" · "),
+    screenSize ? `Screen ${screenSize}` : null,
+    `View ${viewport}`,
+    navigator.language || null,
+    timezone,
+  ].filter(Boolean);
+
+  const deviceInfo = (summaryParts.join(" | ") || ua).slice(0, 500);
+  const clientMeta = {
+    user_agent: ua || null,
+    platform: navigator.platform || null,
+    os: os || null,
+    browser: browser || null,
+    language: navigator.language || null,
+    languages: Array.isArray(navigator.languages) ? navigator.languages.slice(0, 5) : null,
+    timezone,
+    screen: screenSize,
+    viewport,
+    device_pixel_ratio: window.devicePixelRatio || 1,
+    hardware_concurrency: navigator.hardwareConcurrency || null,
+    device_memory: navigator.deviceMemory || null,
+    max_touch_points: typeof navigator.maxTouchPoints === "number" ? navigator.maxTouchPoints : null,
+    vendor: navigator.vendor || null,
+    connection: conn
+      ? {
+          effective_type: conn.effectiveType || null,
+          downlink: conn.downlink ?? null,
+          rtt: conn.rtt ?? null,
+        }
+      : null,
+    referrer: document.referrer || null,
+    page_url: window.location?.href ? String(window.location.href).slice(0, 500) : null,
+    is_in_app_webview: isInApp(),
+    app_version: process.env.NEXT_PUBLIC_APP_VERSION || null,
+    ua_data: uaData,
+  };
+
+  return { deviceInfo, clientMeta };
+}
 
 export default function ConfessionClient() {
   const [agreement, setAgreement] = useState(null); // null | "agree" | "disagree"
@@ -140,6 +210,13 @@ export default function ConfessionClient() {
       formData.append("category", category);
       formData.append("content", trimmed);
       formData.append("platform", "web");
+      const { deviceInfo, clientMeta } = collectConfessionDevicePayload();
+      if (deviceInfo) {
+        formData.append("device_info", deviceInfo);
+      }
+      if (clientMeta) {
+        formData.append("client_meta", JSON.stringify(clientMeta));
+      }
       if (authorAlias.trim()) {
         formData.append("author_alias", authorAlias.trim());
       }
