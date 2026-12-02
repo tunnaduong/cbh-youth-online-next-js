@@ -23,7 +23,9 @@ import StaffBadge from "@/components/ui/StaffBadge";
 export default function NameIcon({ theme, tier, role, className = "" }) {
   // Nhãn [QTV] / [GV] đi sau biểu tượng tên. `role` (vd. `profile.role`)
   // thắng cờ trong theme khi được truyền.
-  const staff = role !== undefined ? staffBadgeForRole(role) : getStaffBadge(theme);
+  // [AI] (Yoyo AI) luôn thắng: tài khoản AI có role "user".
+  const themeBadge = getStaffBadge(theme);
+  const staff = themeBadge === "ai" ? "ai" : role !== undefined ? staffBadgeForRole(role) : themeBadge;
   const badge = staff ? <StaffBadge kind={staff} /> : null;
 
   const glyph = getNameIcon(theme);

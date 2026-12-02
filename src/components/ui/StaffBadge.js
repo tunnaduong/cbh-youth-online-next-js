@@ -1,6 +1,7 @@
 /**
  * Nhãn vai trò đặt ngay sau tên, ở mọi nơi có tên người dùng:
- *   [QTV] (quản trị viên, nền đỏ) và [GV] (giáo viên, nền xanh dương).
+ *   [QTV] (quản trị viên, nền đỏ), [GV] (giáo viên, nền xanh dương) và [AI]
+ *   (tài khoản Yoyo AI, nền tím).
  * API gửi `is_admin` / `is_teacher` trong `profile_theme` của tác giả (xem
  * `getStaffBadge`); trang cá nhân dùng `profile.role`.
  *
@@ -8,11 +9,12 @@
  * không lẫn với tích xác minh.
  *
  * Props:
- *   kind - "admin" | "teacher"
+ *   kind - "admin" | "teacher" | "ai"
  */
 const BADGES = {
   admin: { text: "QTV", label: "Quản trị viên", className: "bg-red-500 dark:bg-red-600" },
   teacher: { text: "GV", label: "Giáo viên", className: "bg-blue-500 dark:bg-blue-600" },
+  ai: { text: "AI", label: "Trợ lý AI", className: "bg-violet-500 dark:bg-violet-600" },
 };
 
 export default function StaffBadge({ kind, className = "" }) {
