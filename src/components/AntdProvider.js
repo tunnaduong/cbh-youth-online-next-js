@@ -1,9 +1,25 @@
 "use client";
 
 import { useEffect } from "react";
-import { ConfigProvider, theme as antdTheme } from "antd";
+import { createRoot } from "react-dom/client";
+import { ConfigProvider, theme as antdTheme, unstableSetRender } from "antd";
 import { useTheme } from "@/contexts/themeContext";
 import viVN from "antd/locale/vi_VN";
+
+// Ant Design v5 static methods (message.*, notification.*, Modal.confirm) use
+// ReactDOM.render by default, which was removed in React 19. Register the
+// React 19 createRoot adapter once on the client so toasts/modals render.
+if (typeof window !== "undefined") {
+  unstableSetRender((node, container) => {
+    container._reactRoot ||= createRoot(container);
+    const root = container._reactRoot;
+    root.render(node);
+    return async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      root.unmount();
+    };
+  });
+}
 
 export default function AntdProvider({ children }) {
   // The resolved theme, not the setting: with "auto" on a dark system the page

@@ -14,8 +14,8 @@ import SubforumClient from "./SubforumClient";
 
 // Generate metadata for SEO and social sharing
 export async function generateMetadata({ params }) {
+  const { forumId, subforumId } = await params;
   try {
-    const { forumId, subforumId } = params;
     const response = await getForumCategoriesServer();
     const categories = response.data || response; // Handle both wrapped and unwrapped responses
     const category = categories.find((cat) => cat.slug === forumId);
@@ -118,19 +118,18 @@ export async function generateMetadata({ params }) {
         openGraph: layoutMetadata.openGraph,
         twitter: layoutMetadata.twitter,
       },
-      `/forum/${params.forumId}/${params.subforumId}`
+      `/forum/${forumId}/${subforumId}`
     );
   }
 }
 
 export default async function Subforum({ params }) {
+  const { forumId, subforumId } = await params;
   let category = null;
   let subforum = null;
   let topics = [];
 
   try {
-    const { forumId, subforumId } = params;
-
     // Fetch category data
     const categoryResponse = await getForumCategoriesServer();
     const categories = categoryResponse.data || categoryResponse; // Handle both wrapped and unwrapped responses
@@ -157,7 +156,7 @@ export default async function Subforum({ params }) {
 
   return (
     <SubforumClient
-      params={params}
+      params={{ forumId, subforumId }}
       initialCategory={category}
       initialSubforum={subforum}
       initialTopics={topics}

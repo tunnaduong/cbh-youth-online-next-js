@@ -83,10 +83,10 @@ export default function Comment({
     setIsPreviewMode(!isPreviewMode);
   };
 
-  const handleSubmitReply = (content, isAnonymous = false) => {
+  const handleSubmitReply = (content, isAnonymous = false, images = []) => {
     if (comment.isPending) return;
     if (onReply) {
-      onReply(comment.id, content, isAnonymous);
+      onReply(comment.id, content, isAnonymous, images);
     }
     setIsReplying(false);
   };

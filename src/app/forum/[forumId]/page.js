@@ -13,8 +13,8 @@ import { getOnPageSeo } from "@/data/onPageSeo";
 import { metadata as layoutMetadata } from "@/app/layout";
 
 export async function generateMetadata({ params }) {
+  const { forumId } = await params;
   try {
-    const { forumId } = params;
     const response = await getForumCategoriesServer();
     const categories = response.data || response; // Handle both wrapped and unwrapped responses
     const category = categories.find((cat) => cat.slug === forumId);
@@ -96,16 +96,16 @@ export async function generateMetadata({ params }) {
         openGraph: layoutMetadata.openGraph,
         twitter: layoutMetadata.twitter,
       },
-      `/forum/${params.forumId}`
+      `/forum/${forumId}`
     );
   }
 }
 
 export default async function ForumCategory({ params }) {
+  const { forumId } = await params;
   let category = null;
 
   try {
-    const { forumId } = params;
     const response = await getForumCategoriesServer();
     const categories = response.data || response; // Handle both wrapped and unwrapped responses
     category = categories.find((cat) => cat.slug === forumId);
@@ -114,5 +114,5 @@ export default async function ForumCategory({ params }) {
     // Continue with category = null, let client component handle it
   }
 
-  return <ForumCategoryClient params={params} initialCategory={category} />;
+  return <ForumCategoryClient params={{ forumId }} initialCategory={category} />;
 }

@@ -22,8 +22,10 @@ const getPostDetailServer = async (id) => {
 
 // Helper function to extract numeric ID from postId (e.g., "399873567-giveaway" -> "399873567")
 const extractNumericId = (postId) => {
-  const match = postId.match(/^(\d+)/);
-  return match ? match[1] : postId;
+  if (postId == null) return "";
+  const str = String(postId);
+  const match = str.match(/^(\d+)/);
+  return match ? match[1] : str;
 };
 
 // Helper function to generate canonical URL with proper slug
@@ -35,7 +37,8 @@ const generateCanonicalUrl = (postId, postTitle) => {
 // Generate metadata for SEO and social sharing
 export async function generateMetadata({ params }) {
   try {
-    const numericId = extractNumericId(params.postId);
+    const resolvedParams = await params;
+    const numericId = extractNumericId(resolvedParams.postId);
     const data = await getPostDetailServer(numericId);
 
     if (!data || !data.post) {
@@ -55,7 +58,7 @@ export async function generateMetadata({ params }) {
     const username = post.anonymous
       ? "anonymous"
       : post.author?.username || "anonymous";
-    const canonicalSlug = generateCanonicalUrl(params.postId, post.title);
+    const canonicalSlug = generateCanonicalUrl(resolvedParams.postId, post.title);
     const canonicalPath = `/${username}/posts/${canonicalSlug}`;
 
     // Generated share card (title, markdown preview, author, counters)
@@ -95,14 +98,19 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function PostDetail({ params }) {
+  const resolvedParams = await params;
+  const plainParams = {
+    username: resolvedParams?.username,
+    postId: resolvedParams?.postId,
+  };
   let postData = null;
 
   try {
-    const numericId = extractNumericId(params.postId);
+    const numericId = extractNumericId(plainParams.postId);
     console.log("🔍 Debug Info:");
-    console.log("Original postId:", params.postId);
+    console.log("Original postId:", plainParams.postId);
     console.log("Extracted numericId:", numericId);
-    console.log("Username:", params.username);
+    console.log("Username:", plainParams.username);
     console.log("API URL:", process.env.NEXT_PUBLIC_API_URL);
 
     postData = await getPostDetailServer(numericId);
@@ -110,9 +118,9 @@ export default async function PostDetail({ params }) {
     console.log("🔍 Inspecting postData structure:", postData);
   } catch (error) {
     console.error("❌ Error fetching post data:", error);
-    console.error("Post ID:", params.postId);
-    console.error("Numeric ID:", extractNumericId(params.postId));
-    console.error("Full params:", params);
+    console.error("Post ID:", plainParams.postId);
+    console.error("Numeric ID:", extractNumericId(plainParams.postId));
+    console.error("Full params:", plainParams);
     console.error(
       "Error details:",
       error.message,
@@ -137,16 +145,16 @@ export default async function PostDetail({ params }) {
 
   // Generate canonical URL and redirect if needed
   const canonicalSlug = generateCanonicalUrl(
-    params.postId,
+    plainParams.postId,
     postData.post.title
   );
 
   // Check if we need to redirect to the correct URL
-  if (params.username !== correctUsername || params.postId !== canonicalSlug) {
+  if (plainParams.username !== correctUsername || plainParams.postId !== canonicalSlug) {
     console.log("🔄 Redirecting to canonical URL:");
-    console.log("Current username:", params.username);
+    console.log("Current username:", plainParams.username);
     console.log("Correct username:", correctUsername);
-    console.log("Current slug:", params.postId);
+    console.log("Current slug:", plainParams.postId);
     console.log("Canonical slug:", canonicalSlug);
 
     const correctUrl = `/${correctUsername}/posts/${canonicalSlug}`;
@@ -155,7 +163,7 @@ export default async function PostDetail({ params }) {
 
   return (
     <HomeLayout activeNav="home" activeBar={null}>
-      <PostClient params={params} initialPost={postData} />
+      <PostClient params={plainParams} initialPost={postData} />
     </HomeLayout>
   );
 }

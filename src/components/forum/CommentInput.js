@@ -53,8 +53,13 @@ export function CommentInput({
   const handleSubmit = () => {
     if (comment.trim() || selectedImages.length > 0) {
       onSubmit?.(comment.trim(), isAnonymous, selectedImages.map((i) => i.file));
-      programmaticChangeRef.current = true;
-      setComment("");
+      if (comment !== "") {
+        programmaticChangeRef.current = true;
+        setComment("");
+      } else if (divRef.current) {
+        divRef.current.innerHTML = "";
+        applyHighlights(divRef.current, "");
+      }
       setIsAnonymous(false);
       setIsPreviewMode(false);
       selectedImages.forEach((i) => URL.revokeObjectURL(i.previewUrl));
@@ -63,8 +68,13 @@ export function CommentInput({
   };
 
   const handleCancel = () => {
-    programmaticChangeRef.current = true;
-    setComment("");
+    if (comment !== "") {
+      programmaticChangeRef.current = true;
+      setComment("");
+    } else if (divRef.current) {
+      divRef.current.innerHTML = "";
+      applyHighlights(divRef.current, "");
+    }
     setIsFocused(false);
     setIsAnonymous(false);
     setIsPreviewMode(false);

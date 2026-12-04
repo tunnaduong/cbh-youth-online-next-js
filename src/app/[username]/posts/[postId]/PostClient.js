@@ -30,11 +30,22 @@ import useOwnProfileTheme from "@/hooks/useOwnProfileTheme";
 
 // Helper function to extract numeric ID from postId (e.g., "399873567-giveaway" -> "399873567")
 const extractNumericId = (postId) => {
-  const match = postId.match(/^(\d+)/);
-  return match ? match[1] : postId;
+  if (postId == null) return "";
+  const str = String(postId);
+  const match = str.match(/^(\d+)/);
+  return match ? match[1] : str;
 };
 
+const escapeHtml = (text) =>
+  String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br>");
+
 export default function PostClient({ params, initialPost = null }) {
+  const routePostId = params?.postId ?? params?.value?.postId ?? "";
+  const routeUsername = params?.username ?? params?.value?.username ?? "";
   const { currentUser, loggedIn, refreshUser } = useAuthContext();
   const ownTheme = useOwnProfileTheme(currentUser);
   const { fetchTopUsers } = useTopUsersContext();
@@ -45,10 +56,16 @@ export default function PostClient({ params, initialPost = null }) {
   const router = useRouter();
   const hasScrolledToHashRef = useRef(false);
 
+  const getTopicId = () =>
+    post?.post?.id != null
+      ? String(post.post.id)
+      : extractNumericId(routePostId);
+
   // Track view immediately when post detail page loads (only once)
   const trackView = async () => {
     try {
-      const postId = post?.post?.id || extractNumericId(params.postId);
+      const postId = getTopicId();
+      if (!postId) return;
       const response = await registerView(postId);
       console.log(response.data);
     } catch (error) {
@@ -82,7 +99,7 @@ export default function PostClient({ params, initialPost = null }) {
         setLoading(true);
         setError(null);
 
-        const numericId = extractNumericId(params.postId);
+        const numericId = extractNumericId(routePostId);
 
         // First try to get from context cache
         if (postDetails[numericId]) {
@@ -96,7 +113,7 @@ export default function PostClient({ params, initialPost = null }) {
               cachedData.post.id,
               cachedData.post.title
             );
-            const currentSlug = params.postId;
+            const currentSlug = routePostId;
 
             // Determine correct username
             const correctUsername = cachedData.post.anonymous
@@ -106,7 +123,7 @@ export default function PostClient({ params, initialPost = null }) {
             // If the current slug or username doesn't match, redirect
             if (
               currentSlug !== correctSlug ||
-              params.username !== correctUsername
+              routeUsername !== correctUsername
             ) {
               const correctUrl = `/${correctUsername}/posts/${correctSlug}`;
               router.replace(correctUrl);
@@ -127,7 +144,7 @@ export default function PostClient({ params, initialPost = null }) {
         // Check if the current URL slug matches the correct slug
         if (data && data.post) {
           const correctSlug = generatePostSlug(data.post.id, data.post.title);
-          const currentSlug = params.postId;
+          const currentSlug = routePostId;
 
           // Determine correct username
           const correctUsername = data.post.anonymous
@@ -137,7 +154,7 @@ export default function PostClient({ params, initialPost = null }) {
           // If the current slug or username doesn't match, redirect
           if (
             currentSlug !== correctSlug ||
-            params.username !== correctUsername
+            routeUsername !== correctUsername
           ) {
             const correctUrl = `/${correctUsername}/posts/${correctSlug}`;
             router.replace(correctUrl);
@@ -152,12 +169,12 @@ export default function PostClient({ params, initialPost = null }) {
       }
     };
 
-    if (params.postId) {
+    if (routePostId) {
       fetchPostData();
     }
 
     console.log(post);
-  }, [params.postId, postDetails, postComments, fetchPostDetail, initialPost]);
+  }, [routePostId, routeUsername, postDetails, postComments, fetchPostDetail, initialPost]);
 
   useEffect(() => {
     if (hasScrolledToHashRef.current) {
@@ -295,7 +312,8 @@ export default function PostClient({ params, initialPost = null }) {
   const handleReplyToComment = async (
     parentId,
     content,
-    isAnonymous = false
+    isAnonymous = false,
+    images = []
   ) => {
     if (!currentUser) {
       message.error("Bạn cần đăng nhập để trả lời bình luận");
@@ -305,11 +323,16 @@ export default function PostClient({ params, initialPost = null }) {
       return;
     }
 
+    const topicId = getTopicId();
+    const originalComments = comments;
+
     // Optimistically add reply to UI
     const newReply = {
       id: Date.now().toString(),
-      comment: content,
-      topic_id: extractNumericId(params.postId),
+      comment: content ? escapeHtml(content) : "",
+      content: content,
+      image_urls: images.map((f) => URL.createObjectURL(f)),
+      topic_id: topicId,
       is_anonymous: isAnonymous,
       author: isAnonymous
         ? {
@@ -418,12 +441,27 @@ export default function PostClient({ params, initialPost = null }) {
 
     // API
     try {
-      const response = await commentPost(extractNumericId(params.postId), {
-        comment: content,
-        replying_to: parentId,
-        topic_id: extractNumericId(params.postId),
-        is_anonymous: isAnonymous,
-      });
+      let payload;
+      if (images.length > 0) {
+        const fd = new FormData();
+        if (content) fd.append("comment", content);
+        fd.append("replying_to", parentId);
+        fd.append("topic_id", topicId);
+        fd.append("is_anonymous", isAnonymous ? "1" : "0");
+        for (let i = 0; i < images.length; i++) {
+          fd.append(`images[${i}]`, await compressMediaForUpload(images[i]));
+        }
+        payload = fd;
+      } else {
+        payload = {
+          comment: content,
+          replying_to: parentId,
+          topic_id: topicId,
+          is_anonymous: isAnonymous,
+        };
+      }
+
+      const response = await commentPost(topicId, payload);
 
       // Update the comment with real data from API response
       const realComment = {
@@ -432,6 +470,7 @@ export default function PostClient({ params, initialPost = null }) {
         comment: response.data?.comment ?? "",
         content: response.data?.content ?? "",
         mentions: response.data?.mentions ?? [],
+        image_urls: response.data?.image_urls ?? [],
         created_at: response.data.created_at,
         isPending: false,
         is_owner: response.data?.is_owner ?? true,
@@ -494,13 +533,16 @@ export default function PostClient({ params, initialPost = null }) {
       return;
     }
 
+    const topicId = getTopicId();
+
     // Tạo comment placeholder ngay lập tức
     const placeholderId = Date.now().toString();
     const placeholderComment = {
       id: placeholderId,
+      comment: content ? escapeHtml(content) : "",
       content: content,
       image_urls: images.map((f) => URL.createObjectURL(f)),
-      topic_id: extractNumericId(params.postId),
+      topic_id: topicId,
       is_anonymous: isAnonymous,
       author: isAnonymous
         ? {
@@ -523,7 +565,6 @@ export default function PostClient({ params, initialPost = null }) {
     setComments((prev) => [placeholderComment, ...prev]);
 
     try {
-      const topicId = extractNumericId(params.postId);
       const fd = new FormData();
       if (content) fd.append("comment", content);
       fd.append("topic_id", topicId);
@@ -540,7 +581,7 @@ export default function PostClient({ params, initialPost = null }) {
         content: response.data?.content ?? "", // Raw markdown for editing
         mentions: response.data?.mentions ?? [], // Needed for mention-tag rendering
         image_urls: response.data?.image_urls ?? [],
-        topic_id: extractNumericId(params.postId),
+        topic_id: topicId,
         is_anonymous: response.data?.is_anonymous ?? false,
         is_owner: response.data?.is_owner ?? true, // New comment is always owned by creator
         author: response.data?.author ?? {
@@ -713,7 +754,8 @@ export default function PostClient({ params, initialPost = null }) {
 
   const handleRefreshPost = async () => {
     try {
-      const numericId = extractNumericId(params.postId);
+      const numericId = getTopicId();
+      if (!numericId) return;
       const response = await getPostDetail(numericId);
       const data = response.data;
       setPost(data);
