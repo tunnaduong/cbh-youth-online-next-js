@@ -543,7 +543,7 @@ export const MCP_TOOLS = [
       const topicId = requirePositiveInt(args?.topic_id, "topic_id");
       const token = resolveToken(args, context);
       const data = await cbhApiFetch(`/topics/${topicId}`, { token });
-      const topic = data?.topic || data;
+      const topic = data?.post || data?.topic || data?.data || data;
 
       const result = {
         id: topic?.id ?? topicId,
@@ -806,7 +806,7 @@ export const MCP_TOOLS = [
         body,
       });
 
-      const topic = data?.topic || data;
+      const topic = data?.post || data?.topic || data?.data || data;
       return {
         success: true,
         id: topic?.id ?? null,
@@ -963,7 +963,7 @@ export const MCP_TOOLS = [
 
       if (!title || !description) {
         const fetched = await cbhApiFetch(`/topics/${topicId}`, { token });
-        existingTopic = fetched?.topic || fetched;
+        existingTopic = fetched?.post || fetched?.topic || fetched?.data || fetched;
         if (!title) title = String(existingTopic?.title || "").trim();
         if (!description) {
           description = String(
@@ -1063,7 +1063,7 @@ export const MCP_TOOLS = [
         });
       }
 
-      const topic = data?.topic || data;
+      const topic = data?.data || data?.post || data?.topic || data;
       return {
         success: true,
         id: topic?.id ?? topicId,
@@ -1071,6 +1071,7 @@ export const MCP_TOOLS = [
         url: buildTopicUrl(topic),
         image_urls: topic?.image_urls || [],
         document_urls: topic?.document_urls || [],
+        moderation: data?.moderation ?? null,
         message: data?.message || "Cập nhật bài viết thành công.",
       };
     },
