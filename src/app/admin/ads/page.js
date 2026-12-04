@@ -17,6 +17,7 @@ const PLACEMENTS = {
   sidebar: "Bên dưới bảng xếp hạng (sidebar)",
   "post-bottom": "Dưới bài viết, trên bình luận",
   "feed-inline": "Xen giữa bảng tin (web)",
+  "instant-message": "Instant Message (toàn trang, trong <body>)",
 };
 
 const PLACEMENT_COLORS = {
@@ -26,6 +27,7 @@ const PLACEMENT_COLORS = {
   sidebar: "green",
   "post-bottom": "gold",
   "feed-inline": "purple",
+  "instant-message": "magenta",
 };
 
 const unwrap = (res) => res?.data ?? res;
@@ -78,7 +80,9 @@ export default function AdminAdsPage() {
     form.setFieldsValue({
       placement: defaultPlacement,
       creative_type:
-        defaultPlacement === "mobile-feed-inline" || defaultPlacement === "mobile-post-comments"
+        defaultPlacement === "mobile-feed-inline" ||
+        defaultPlacement === "mobile-post-comments" ||
+        defaultPlacement === "instant-message"
           ? "html"
           : "image",
       is_active: true,
@@ -292,7 +296,11 @@ export default function AdminAdsPage() {
               name="html_code"
               label="Mã HTML / Script"
               rules={[{ required: true, message: "Nhập mã HTML/script quảng cáo" }]}
-              extra="Dán nguyên đoạn <script> / <div> của Adsterra hoặc mạng quảng cáo. Trên app mobile, mã sẽ tự render khi người dùng cuộn tới vị trí quảng cáo."
+              extra={
+                watchedPlacement === "instant-message"
+                  ? "Dán nguyên đoạn <script> / HTML của Adsterra (Social Bar / Instant Message) hoặc mạng quảng cáo. Mã sẽ được chèn trực tiếp vào thẻ <body> trên mọi trang công khai."
+                  : "Dán nguyên đoạn <script> / <div> của Adsterra hoặc mạng quảng cáo. Trên app mobile, mã sẽ tự render khi người dùng cuộn tới vị trí quảng cáo."
+              }
             >
               <Input.TextArea
                 rows={7}
