@@ -1,4 +1,10 @@
-import { buildTopicUrl, cbhApiFetch, stripHtml } from "./client.js";
+import {
+  buildTopicUrl,
+  cbhApiFetch,
+  downloadAvatarForUpload,
+  getApiBaseUrl,
+  stripHtml,
+} from "./client.js";
 
 const AUTH_TOKEN_PARAM = {
   type: "string",
@@ -162,7 +168,7 @@ export const MCP_TOOLS = [
   {
     name: "cbh_create_account",
     description:
-      "Create a new CBH Youth Online user account. Supports two modes: (1) `admin` (default when `email` is omitted, requires admin/teacher staff token): calls `POST /v1.0/admin/users` to create an immediately email-verified account (`<username>@tunnaduong.com`) with an optional auto-generated password; (2) `register` (when `email` is provided or `mode='register'`): calls public `POST /v1.0/register` (requires `email` and `password` >= 6 chars, sends verification email). Optionally set `login_after_create: true` in admin mode to also return a Sanctum token for the new account.",
+      "Create a new CBH Youth Online user account, optionally with an avatar downloaded from a public image URL (`avatar_url`) and stored in the CBH API CDN. Supports two modes: (1) `admin` (default when `email` is omitted, requires admin/teacher staff token): calls `POST /v1.0/admin/users` to create an immediately email-verified account (`<username>@tunnaduong.com`) with optional auto-generated password; (2) `register` (when `email` is provided or `mode='register'`): calls public `POST /v1.0/register` (requires `email` and `password` >= 6 chars) and uploads the avatar to `/v1.0/users/{username}/avatar`. Set `login_after_create: true` in admin mode to also return a Sanctum token for the new account.",
     inputSchema: {
       type: "object",
       properties: {
@@ -191,6 +197,12 @@ export const MCP_TOOLS = [
           format: "email",
           description:
             "Email address. Provide to use public `register` mode; omit to use staff `admin` mode (`<username>@tunnaduong.com`, auto-verified).",
+        },
+        avatar_url: {
+          type: "string",
+          format: "uri",
+          description:
+            "Optional public http(s) URL of an avatar image (JPG, PNG, WebP, GIF, etc.). The MCP server downloads, normalizes, and uploads it into the CBH API CDN.",
         },
         mode: {
           type: "string",
@@ -221,6 +233,7 @@ export const MCP_TOOLS = [
       const name = String(args?.name || "").trim();
       const password = typeof args?.password === "string" ? args.password : "";
       const email = typeof args?.email === "string" ? args.email.trim() : "";
+      const avatarUrl = typeof args?.avatar_url === "string" ? args.avatar_url.trim() : "";
       const requestedMode = args?.mode || "auto";
 
       if (!username || username.length < 3 || username.length > 21) {
@@ -246,18 +259,52 @@ export const MCP_TOOLS = [
         if (!password || password.length < 6) {
           throw new Error("`password` (at least 6 characters) is required for `register` mode.");
         }
+      } else {
+        requireToken(args, context);
+        if (password && password.length < 6) {
+          throw new Error("`password` must be at least 6 characters when provided.");
+        }
+      }
 
+      // Download and validate avatar image before creating the account so a broken
+      // URL fails fast without leaving an avatar-less account behind.
+      const avatarFile = avatarUrl ? await downloadAvatarForUpload(avatarUrl) : null;
+      const cdnAvatarUrl = `${getApiBaseUrl()}/v1.0/users/${encodeURIComponent(username)}/avatar`;
+
+      if (useRegister) {
         const data = await cbhApiFetch("/register", {
           method: "POST",
           body: { username, name, email, password },
         });
 
+        const newToken = data?.token || data?.access_token || null;
+        let avatarUploaded = false;
+        let avatarError = null;
+
+        if (avatarFile && newToken) {
+          try {
+            const form = new FormData();
+            form.append("avatar", avatarFile.blob, avatarFile.filename);
+            await cbhApiFetch(`/users/${encodeURIComponent(username)}/avatar`, {
+              method: "POST",
+              token: newToken,
+              body: form,
+            });
+            avatarUploaded = true;
+          } catch (err) {
+            avatarError = err?.message || "Failed to upload avatar to CBH CDN.";
+          }
+        }
+
         return {
           success: true,
           mode: "register",
           user: data?.user || { username, email, profile_name: name },
-          token: data?.token || data?.access_token || null,
+          token: newToken,
           email_verified: false,
+          avatar_uploaded: avatarUploaded,
+          avatar_url: avatarUploaded ? cdnAvatarUrl : null,
+          ...(avatarError ? { avatar_error: avatarError } : {}),
           message:
             data?.message ||
             "Đã đăng ký tài khoản. Cần xác minh email trước khi đăng bài viết mới.",
@@ -265,12 +312,18 @@ export const MCP_TOOLS = [
       }
 
       const token = requireToken(args, context);
-      if (password && password.length < 6) {
-        throw new Error("`password` must be at least 6 characters when provided.");
+      let body;
+      if (avatarFile) {
+        const form = new FormData();
+        form.append("username", username);
+        form.append("name", name);
+        if (password) form.append("password", password);
+        form.append("avatar", avatarFile.blob, avatarFile.filename);
+        body = form;
+      } else {
+        body = { username, name };
+        if (password) body.password = password;
       }
-
-      const body = { username, name };
-      if (password) body.password = password;
 
       const data = await cbhApiFetch("/admin/users", {
         method: "POST",
@@ -285,6 +338,8 @@ export const MCP_TOOLS = [
         user: data?.user || { username, profile_name: name },
         password: data?.password ?? null,
         email_verified: true,
+        avatar_uploaded: Boolean(avatarFile),
+        avatar_url: avatarFile ? cdnAvatarUrl : null,
         message: data?.message || `Đã tạo tài khoản @${username}.`,
       };
 
