@@ -160,6 +160,146 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: "cbh_create_account",
+    description:
+      "Create a new CBH Youth Online user account. Supports two modes: (1) `admin` (default when `email` is omitted, requires admin/teacher staff token): calls `POST /v1.0/admin/users` to create an immediately email-verified account (`<username>@tunnaduong.com`) with an optional auto-generated password; (2) `register` (when `email` is provided or `mode='register'`): calls public `POST /v1.0/register` (requires `email` and `password` >= 6 chars, sends verification email). Optionally set `login_after_create: true` in admin mode to also return a Sanctum token for the new account.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        username: {
+          type: "string",
+          minLength: 3,
+          maxLength: 21,
+          pattern: "^[a-zA-Z0-9_.-]+$",
+          description:
+            "Username (3-21 chars, ASCII letters/digits/underscore/dot/hyphen only, cannot be 'all').",
+        },
+        name: {
+          type: "string",
+          maxLength: 255,
+          description: "Display name (`profile_name`) shown on the forum.",
+        },
+        password: {
+          type: "string",
+          minLength: 6,
+          maxLength: 255,
+          description:
+            "Password (min 6 chars). Required for `register` mode; optional for `admin` mode (server generates a 12-char password if omitted).",
+        },
+        email: {
+          type: "string",
+          format: "email",
+          description:
+            "Email address. Provide to use public `register` mode; omit to use staff `admin` mode (`<username>@tunnaduong.com`, auto-verified).",
+        },
+        mode: {
+          type: "string",
+          enum: ["auto", "admin", "register"],
+          default: "auto",
+          description:
+            "Creation mode: `auto` (uses `register` if `email` is provided, else `admin`), `admin` (staff-only, auto-verified), or `register` (public sign-up).",
+        },
+        login_after_create: {
+          type: "boolean",
+          default: false,
+          description:
+            "If true in `admin` mode, also sign in as the newly created account and return its Sanctum bearer `token`.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["username", "name"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const username = String(args?.username || "").trim();
+      const name = String(args?.name || "").trim();
+      const password = typeof args?.password === "string" ? args.password : "";
+      const email = typeof args?.email === "string" ? args.email.trim() : "";
+      const requestedMode = args?.mode || "auto";
+
+      if (!username || username.length < 3 || username.length > 21) {
+        throw new Error("`username` must be 3-21 characters.");
+      }
+      if (!/^[a-zA-Z0-9_.-]+$/.test(username)) {
+        throw new Error("`username` may only contain letters, numbers, `_`, `.`, and `-`.");
+      }
+      if (username.toLowerCase() === "all") {
+        throw new Error("`username` cannot be `all`.");
+      }
+      if (!name) {
+        throw new Error("`name` is required.");
+      }
+
+      const useRegister =
+        requestedMode === "register" || (requestedMode === "auto" && Boolean(email));
+
+      if (useRegister) {
+        if (!email) {
+          throw new Error("`email` is required for `register` mode.");
+        }
+        if (!password || password.length < 6) {
+          throw new Error("`password` (at least 6 characters) is required for `register` mode.");
+        }
+
+        const data = await cbhApiFetch("/register", {
+          method: "POST",
+          body: { username, name, email, password },
+        });
+
+        return {
+          success: true,
+          mode: "register",
+          user: data?.user || { username, email, profile_name: name },
+          token: data?.token || data?.access_token || null,
+          email_verified: false,
+          message:
+            data?.message ||
+            "Đã đăng ký tài khoản. Cần xác minh email trước khi đăng bài viết mới.",
+        };
+      }
+
+      const token = requireToken(args, context);
+      if (password && password.length < 6) {
+        throw new Error("`password` must be at least 6 characters when provided.");
+      }
+
+      const body = { username, name };
+      if (password) body.password = password;
+
+      const data = await cbhApiFetch("/admin/users", {
+        method: "POST",
+        token,
+        body,
+      });
+
+      const effectivePassword = password || data?.password || null;
+      const result = {
+        success: true,
+        mode: "admin",
+        user: data?.user || { username, profile_name: name },
+        password: data?.password ?? null,
+        email_verified: true,
+        message: data?.message || `Đã tạo tài khoản @${username}.`,
+      };
+
+      if (args?.login_after_create && effectivePassword) {
+        const loginData = await cbhApiFetch("/login", {
+          method: "POST",
+          body: { username, password: effectivePassword },
+        });
+        result.token = loginData?.token || loginData?.access_token || null;
+      }
+
+      return result;
+    },
+  },
+  {
     name: "cbh_list_categories",
     description:
       "List all CBH forum main categories and their subforums (with `id` and `name`). Call this before `cbh_create_post` to choose the right `subforum_id`.",

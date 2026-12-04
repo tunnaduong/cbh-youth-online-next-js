@@ -74,6 +74,7 @@ claude mcp add --transport http cbh-forum https://www.chuyenbienhoa.com/api/mcp 
 | --- | --- |
 | `cbh_get_me` | Kiểm tra thông tin tài khoản đang đăng nhập |
 | `cbh_login` | Đăng nhập username/email + password để lấy Sanctum token |
+| `cbh_create_account` | **Tạo tài khoản mới** (chế độ `admin` tự xác minh email qua `/v1.0/admin/users`, hoặc `register` công khai qua `/v1.0/register`; hỗ trợ `login_after_create`) |
 | `cbh_list_categories` | Liệt kê danh mục & `subforum_id` (nên gọi trước khi đăng bài) |
 | `cbh_list_topics` | Xem danh sách bài viết mới nhất (toàn diễn đàn hoặc theo `subforum_id`) |
 | `cbh_search_forum` | Tìm kiếm bài viết, người dùng hoặc hashtag |
