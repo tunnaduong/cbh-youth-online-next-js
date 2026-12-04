@@ -18,6 +18,7 @@ import {
   Newspaper,
   Rss,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import { IoLogoFacebook, IoLogoGithub } from "react-icons/io5";
 import { FaDiscord } from "react-icons/fa";
@@ -29,6 +30,7 @@ import { isStaffRole } from "@/utils/roles";
 export const MAIN_NAV_ITEMS = [
   { key: "forum", href: "/", label: "Trang chủ", Icon: House },
   { key: "feed", href: "/feed", label: "Bảng tin", Icon: Rss },
+  { key: "wrapped", href: "/wrapped", label: "Wrapped 2026", Icon: Sparkles, badge: "Mới" },
   { key: "confession", href: "/confession", label: "Confession", Icon: Mail, badge: "Mới" },
   { key: "explore", href: "/explore", label: "Khám phá", Icon: Compass },
   { key: "study", href: "/explore/study-materials", label: "Chợ tài liệu", Icon: BookOpen },
