@@ -93,6 +93,23 @@ function summarizeComment(comment) {
   return result;
 }
 
+function normalizeUrlList(arrayVal, singleVal) {
+  const list = [];
+  if (Array.isArray(arrayVal)) {
+    for (const item of arrayVal) {
+      if (item) list.push(item);
+    }
+  } else if (typeof arrayVal === "string" && arrayVal.trim()) {
+    list.push(arrayVal.trim());
+  }
+  if (typeof singleVal === "string" && singleVal.trim()) {
+    list.push(singleVal.trim());
+  } else if (singleVal && typeof singleVal === "object" && singleVal.url) {
+    list.push(singleVal);
+  }
+  return list;
+}
+
 export const MCP_TOOLS = [
   {
     name: "cbh_get_me",
@@ -624,12 +641,24 @@ export const MCP_TOOLS = [
           default: false,
           description: "Whether to publish anonymously (default: false).",
         },
+        image_url: {
+          type: "string",
+          format: "uri",
+          description:
+            "Optional single public http(s) image URL to attach (convenience alias for `image_urls`).",
+        },
         image_urls: {
           type: "array",
           maxItems: 10,
           items: { type: "string", format: "uri" },
           description:
             "Optional list of public http(s) image URLs (JPG, PNG, WebP, GIF, AVIF, max 10 MB each, max 10 images) to attach to the post.",
+        },
+        document_url: {
+          type: "string",
+          format: "uri",
+          description:
+            "Optional single public http(s) document URL (.pdf, .doc, .docx, .txt) to attach (convenience alias for `document_urls`).",
         },
         document_urls: {
           type: "array",
@@ -709,8 +738,8 @@ export const MCP_TOOLS = [
       if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
       if (!description) throw new Error("`description` is required.");
 
-      const imageUrls = Array.isArray(args?.image_urls) ? args.image_urls.filter(Boolean) : [];
-      const docUrls = Array.isArray(args?.document_urls) ? args.document_urls.filter(Boolean) : [];
+      const imageUrls = normalizeUrlList(args?.image_urls, args?.image_url);
+      const docUrls = normalizeUrlList(args?.document_urls, args?.document_url);
       const inlineDocs = Array.isArray(args?.documents) ? args.documents.filter(Boolean) : [];
 
       if (imageUrls.length > 10) {
@@ -823,12 +852,24 @@ export const MCP_TOOLS = [
           type: "boolean",
           description: "Optional anonymous flag.",
         },
+        image_url: {
+          type: "string",
+          format: "uri",
+          description:
+            "Optional single public http(s) image URL to download and save to the CBH API CDN (alias for `image_urls`).",
+        },
         image_urls: {
           type: "array",
           maxItems: 10,
           items: { type: "string", format: "uri" },
           description:
             "Optional list of public http(s) image URLs to download and save to the CBH API CDN as attachments on this post.",
+        },
+        document_url: {
+          type: "string",
+          format: "uri",
+          description:
+            "Optional single public http(s) document URL (.pdf, .doc, .docx, .txt) to save to the CBH API CDN (alias for `document_urls`).",
         },
         document_urls: {
           type: "array",
@@ -937,8 +978,8 @@ export const MCP_TOOLS = [
         throw new Error("`description` is required (could not read existing description).");
       }
 
-      const imageUrls = Array.isArray(args?.image_urls) ? args.image_urls.filter(Boolean) : [];
-      const docUrls = Array.isArray(args?.document_urls) ? args.document_urls.filter(Boolean) : [];
+      const imageUrls = normalizeUrlList(args?.image_urls, args?.image_url);
+      const docUrls = normalizeUrlList(args?.document_urls, args?.document_url);
       const inlineDocs = Array.isArray(args?.documents) ? args.documents.filter(Boolean) : [];
 
       if (imageUrls.length > 10) {
