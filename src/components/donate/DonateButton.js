@@ -24,7 +24,7 @@ const HIDE_KEY = "cbh_donate_hidden_until";
 const HIDE_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Pages that already use the corners or need the full screen.
-const HIDDEN_PREFIXES = ["/admin", "/chat", "/explore/games/", "/wallet", "/auth", "/egg"];
+const HIDDEN_PREFIXES = ["/admin", "/chat", "/explore/games/", "/wallet", "/auth", "/egg", "/wrapped"];
 
 function formatVnd(v) {
   return `${Number(v || 0).toLocaleString("vi-VN")}đ`;

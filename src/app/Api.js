@@ -1161,3 +1161,8 @@ export const adminMarkConfessionPosted = (id, params = {}) =>
   Api.postRequest(`/v1.0/admin/confessions/${id}/mark-posted`, params);
 export const adminDeleteConfession = (id) =>
   Api.deleteRequest(`/v1.0/admin/confessions/${id}`);
+
+// CBH Wrapped 2026
+export const getWrappedStats = (year = 2026) => {
+  return Api.getRequest("/v1.0/wrapped", { year });
+};

@@ -69,8 +69,8 @@ export default function AppBanner() {
         return;
       }
 
-      // Don't show on easter egg page
-      if (pathname === "/egg") {
+      // Don't show on easter egg or wrapped pages
+      if (pathname === "/egg" || pathname.startsWith("/wrapped")) {
         setVisible(false);
         return;
       }
