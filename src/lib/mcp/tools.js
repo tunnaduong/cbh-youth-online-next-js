@@ -586,6 +586,7 @@ export const MCP_TOOLS = [
       const payload = {
         title,
         description,
+        visibility: 0,
         privacy: args?.privacy || "public",
         anonymous: Boolean(args?.anonymous),
       };
