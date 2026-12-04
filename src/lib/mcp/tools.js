@@ -1,0 +1,878 @@
+import { buildTopicUrl, cbhApiFetch, stripHtml } from "./client.js";
+
+const AUTH_TOKEN_PARAM = {
+  type: "string",
+  description:
+    "Optional Sanctum bearer token override. Omit if Authorization: Bearer <token> header is already configured on the MCP client.",
+};
+
+function resolveToken(args, context) {
+  const fromArg = typeof args?.auth_token === "string" ? args.auth_token.trim() : "";
+  return fromArg || context.token || null;
+}
+
+function requireToken(args, context) {
+  const token = resolveToken(args, context);
+  if (!token) {
+    throw new Error(
+      "Authentication required. Configure `Authorization: Bearer <token>` on your MCP server connection, or call `cbh_login` first and pass `auth_token`."
+    );
+  }
+  return token;
+}
+
+function requirePositiveInt(value, fieldName) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new Error(`\`${fieldName}\` must be a positive integer.`);
+  }
+  return num;
+}
+
+function summarizeTopic(topic) {
+  if (!topic || typeof topic !== "object") return topic;
+  const rawContent = topic.description || topic.content || "";
+  const plain = stripHtml(rawContent);
+  return {
+    id: topic.id,
+    title: topic.title,
+    url: buildTopicUrl(topic),
+    subforum_id: topic.subforum_id ?? topic.subforum?.id ?? null,
+    subforum_name: topic.subforum?.name ?? null,
+    author: topic.author
+      ? {
+          id: topic.author.id ?? null,
+          username: topic.author.username ?? null,
+          profile_name: topic.author.profile_name ?? null,
+          verified: Boolean(topic.author.verified),
+        }
+      : null,
+    anonymous: Boolean(topic.anonymous),
+    privacy: topic.privacy ?? "public",
+    time: topic.time ?? topic.created_at ?? null,
+    views: topic.views ?? topic.views_count ?? 0,
+    comments_count: topic.comments_count ?? (typeof topic.comments === "number" ? topic.comments : Array.isArray(topic.comments) ? topic.comments.length : 0),
+    votes_count: Array.isArray(topic.votes)
+      ? topic.votes.reduce((sum, v) => sum + Number(v.vote_value || 0), 0)
+      : topic.votes_count ?? 0,
+    excerpt: plain.length > 400 ? `${plain.slice(0, 400)}…` : plain,
+  };
+}
+
+function summarizeComment(comment) {
+  if (!comment || typeof comment !== "object") return comment;
+  const raw = comment.content || comment.comment || "";
+  const result = {
+    id: comment.id,
+    author: comment.author
+      ? {
+          id: comment.author.id ?? null,
+          username: comment.author.username ?? null,
+          profile_name: comment.author.profile_name ?? null,
+        }
+      : null,
+    is_anonymous: Boolean(comment.is_anonymous),
+    content: stripHtml(raw),
+    created_at: comment.created_at ?? null,
+    votes_count: Array.isArray(comment.votes)
+      ? comment.votes.reduce((sum, v) => sum + Number(v.vote_value || 0), 0)
+      : 0,
+  };
+  if (Array.isArray(comment.replies) && comment.replies.length > 0) {
+    result.replies = comment.replies.map(summarizeComment);
+  }
+  return result;
+}
+
+export const MCP_TOOLS = [
+  {
+    name: "cbh_get_me",
+    description:
+      "Get the currently authenticated CBH Youth Online user profile (id, username, email, role, points, verification status). Use to verify authentication before posting or commenting.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      return cbhApiFetch("/user", { token });
+    },
+  },
+  {
+    name: "cbh_login",
+    description:
+      "Sign in to CBH Youth Online with username/email and password to obtain a Sanctum bearer token. Note: prefer configuring `Authorization: Bearer <token>` in your MCP client headers instead of sending passwords in chat.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        username: {
+          type: "string",
+          description: "Username or email address of the CBH forum account.",
+        },
+        password: {
+          type: "string",
+          description: "Account password.",
+        },
+      },
+      required: ["username", "password"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    async handler(args) {
+      const username = String(args?.username || "").trim();
+      const password = String(args?.password || "");
+      if (!username || !password) {
+        throw new Error("`username` and `password` are required.");
+      }
+
+      const data = await cbhApiFetch("/login", {
+        method: "POST",
+        body: { username, password },
+      });
+
+      if (data?.two_factor_required) {
+        return {
+          two_factor_required: true,
+          message:
+            "Account has two-factor authentication enabled. Please obtain a Sanctum token from your signed-in browser (`auth_token` cookie) and configure it in the MCP `Authorization: Bearer <token>` header.",
+        };
+      }
+
+      return {
+        token: data?.token || data?.access_token || null,
+        user: data?.user || null,
+        hint: "Pass this token in the `Authorization: Bearer <token>` header of your MCP client, or as the `auth_token` argument to write tools.",
+      };
+    },
+  },
+  {
+    name: "cbh_list_categories",
+    description:
+      "List all CBH forum main categories and their subforums (with `id` and `name`). Call this before `cbh_create_post` to choose the right `subforum_id`.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = resolveToken(args, context);
+      const data = await cbhApiFetch("/forum-data", { token });
+      return {
+        main_categories: data?.main_categories || [],
+      };
+    },
+  },
+  {
+    name: "cbh_list_topics",
+    description:
+      "List recent forum posts (topics) on CBH Youth Online, either across the whole forum or filtered by a specific `subforum_id`.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        subforum_id: {
+          type: "integer",
+          description: "Optional subforum ID from `cbh_list_categories`. Omit to list latest posts across the forum.",
+        },
+        page: {
+          type: "integer",
+          minimum: 1,
+          default: 1,
+          description: "Page number (default: 1).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = resolveToken(args, context);
+      const page = args?.page ? requirePositiveInt(args.page, "page") : 1;
+
+      if (args?.subforum_id !== undefined && args?.subforum_id !== null) {
+        const subforumId = requirePositiveInt(args.subforum_id, "subforum_id");
+        const data = await cbhApiFetch(`/forum/subforums/${subforumId}/topics`, {
+          token,
+          query: { page },
+        });
+        const items = Array.isArray(data?.topics)
+          ? data.topics
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+        return {
+          subforum: data?.subforum || { id: subforumId },
+          page,
+          count: items.length,
+          topics: items.map(summarizeTopic),
+        };
+      }
+
+      const data = await cbhApiFetch("/topics", {
+        token,
+        query: { page },
+      });
+      const items = Array.isArray(data?.data) ? data.data : [];
+      return {
+        current_page: data?.current_page ?? page,
+        last_page: data?.last_page ?? null,
+        total: data?.total ?? items.length,
+        topics: items.map(summarizeTopic),
+      };
+    },
+  },
+  {
+    name: "cbh_search_forum",
+    description:
+      "Search CBH Youth Online for posts, users, or hashtags.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Search keyword or hashtag (without # when type='hashtag').",
+        },
+        type: {
+          type: "string",
+          enum: ["all", "posts", "users", "hashtag"],
+          default: "posts",
+          description: "Result type to search (default: posts).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 10,
+          description: "Maximum number of results (1-50, default: 10).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const query = String(args?.query || "").trim();
+      if (!query) {
+        throw new Error("`query` is required.");
+      }
+      const type = args?.type || "posts";
+      const limit = args?.limit ? Math.min(50, Math.max(1, Number(args.limit))) : 10;
+      const token = resolveToken(args, context);
+
+      return cbhApiFetch("/search", {
+        token,
+        query: { query, type, limit },
+      });
+    },
+  },
+  {
+    name: "cbh_get_topic",
+    description:
+      "Read a specific CBH forum post (topic) by ID, including its full content, metadata, and comments.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the forum post (topic).",
+        },
+        include_comments: {
+          type: "boolean",
+          default: true,
+          description: "Whether to include comments in the response (default: true).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const token = resolveToken(args, context);
+      const data = await cbhApiFetch(`/topics/${topicId}`, { token });
+      const topic = data?.topic || data;
+
+      const result = {
+        id: topic?.id ?? topicId,
+        title: topic?.title ?? null,
+        url: buildTopicUrl(topic),
+        subforum_id: topic?.subforum_id ?? topic?.subforum?.id ?? null,
+        subforum_name: topic?.subforum?.name ?? null,
+        author: topic?.author || null,
+        anonymous: Boolean(topic?.anonymous),
+        privacy: topic?.privacy ?? "public",
+        created_at: topic?.created_at ?? topic?.time ?? null,
+        views: topic?.views ?? topic?.views_count ?? 0,
+        content_markdown: topic?.description ?? null,
+        content_text: stripHtml(topic?.content || topic?.description || ""),
+        image_urls: topic?.image_urls || [],
+        votes_count: Array.isArray(topic?.votes)
+          ? topic.votes.reduce((sum, v) => sum + Number(v.vote_value || 0), 0)
+          : 0,
+      };
+
+      if (args?.include_comments !== false) {
+        const comments = Array.isArray(topic?.comments) ? topic.comments : [];
+        result.comments_count = comments.length;
+        result.comments = comments.map(summarizeComment);
+      }
+
+      return result;
+    },
+  },
+  {
+    name: "cbh_get_comments",
+    description: "Get the list of comments on a specific CBH forum post.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the forum post (topic).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const token = resolveToken(args, context);
+      const data = await cbhApiFetch(`/topics/${topicId}/comments`, { token });
+      const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
+      return {
+        topic_id: topicId,
+        count: list.length,
+        comments: list.map(summarizeComment),
+      };
+    },
+  },
+  {
+    name: "cbh_create_post",
+    description:
+      "Create and publish a new forum post (topic) on CBH Youth Online. Supports Markdown in `description` (headings, lists, tables, code blocks, `||spoiler||`, `@username` mentions, and `#hashtags`). Requires a verified email account.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+          maxLength: 255,
+          description: "Post title (max 255 characters).",
+        },
+        description: {
+          type: "string",
+          description: "Post body in Markdown.",
+        },
+        subforum_id: {
+          type: "integer",
+          description:
+            "Optional subforum ID (call `cbh_list_categories` first to find the appropriate subforum).",
+        },
+        privacy: {
+          type: "string",
+          enum: ["public", "followers", "private"],
+          default: "public",
+          description: "Visibility of the post (default: public).",
+        },
+        anonymous: {
+          type: "boolean",
+          default: false,
+          description: "Whether to publish anonymously (default: false).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["title", "description"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const title = String(args?.title || "").trim();
+      const description = String(args?.description || "").trim();
+
+      if (!title) throw new Error("`title` is required.");
+      if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
+      if (!description) throw new Error("`description` is required.");
+
+      const payload = {
+        title,
+        description,
+        privacy: args?.privacy || "public",
+        anonymous: Boolean(args?.anonymous),
+      };
+
+      if (args?.subforum_id !== undefined && args?.subforum_id !== null) {
+        payload.subforum_id = requirePositiveInt(args.subforum_id, "subforum_id");
+      }
+
+      const data = await cbhApiFetch("/topics", {
+        method: "POST",
+        token,
+        body: payload,
+      });
+
+      const topic = data?.topic || data;
+      return {
+        success: true,
+        id: topic?.id ?? null,
+        title: topic?.title ?? title,
+        url: buildTopicUrl(topic),
+        moderation: data?.moderation ?? topic?.moderation ?? null,
+        message: data?.message || "Đăng bài viết thành công.",
+      };
+    },
+  },
+  {
+    name: "cbh_update_post",
+    description:
+      "Update an existing CBH forum post you own (or as staff/admin). Replaces title, description, and optional subforum/privacy.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the post to edit.",
+        },
+        title: {
+          type: "string",
+          maxLength: 255,
+          description: "Updated post title (max 255 characters).",
+        },
+        description: {
+          type: "string",
+          description: "Updated post body in Markdown.",
+        },
+        subforum_id: {
+          type: "integer",
+          description: "Optional new subforum ID.",
+        },
+        privacy: {
+          type: "string",
+          enum: ["public", "followers", "private"],
+          description: "Optional updated privacy setting.",
+        },
+        anonymous: {
+          type: "boolean",
+          description: "Optional anonymous flag.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id", "title", "description"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const title = String(args?.title || "").trim();
+      const description = String(args?.description || "").trim();
+
+      if (!title) throw new Error("`title` is required.");
+      if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
+      if (!description) throw new Error("`description` is required.");
+
+      const payload = { title, description };
+      if (args?.subforum_id !== undefined && args?.subforum_id !== null) {
+        payload.subforum_id = requirePositiveInt(args.subforum_id, "subforum_id");
+      }
+      if (args?.privacy) payload.privacy = args.privacy;
+      if (typeof args?.anonymous === "boolean") payload.anonymous = args.anonymous;
+
+      const data = await cbhApiFetch(`/topics/${topicId}`, {
+        method: "PUT",
+        token,
+        body: payload,
+      });
+
+      const topic = data?.topic || data;
+      return {
+        success: true,
+        id: topic?.id ?? topicId,
+        title: topic?.title ?? title,
+        url: buildTopicUrl(topic),
+        message: data?.message || "Cập nhật bài viết thành công.",
+      };
+    },
+  },
+  {
+    name: "cbh_delete_post",
+    description: "Delete a CBH forum post you own (or as staff/admin).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the post to delete.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const data = await cbhApiFetch(`/topics/${topicId}`, {
+        method: "DELETE",
+        token,
+      });
+      return {
+        success: true,
+        topic_id: topicId,
+        message: data?.message || "Đã xóa bài viết.",
+      };
+    },
+  },
+  {
+    name: "cbh_vote_post",
+    description: "Upvote (1), downvote (-1), or remove vote (0) on a CBH forum post.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the post.",
+        },
+        vote_value: {
+          type: "integer",
+          enum: [1, -1, 0],
+          description: "1 for upvote, -1 for downvote, 0 to remove vote.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id", "vote_value"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const voteValue = Number(args?.vote_value);
+      if (![1, -1, 0].includes(voteValue)) {
+        throw new Error("`vote_value` must be 1, -1, or 0.");
+      }
+      return cbhApiFetch(`/topics/${topicId}/votes`, {
+        method: "POST",
+        token,
+        body: { vote_value: voteValue },
+      });
+    },
+  },
+  {
+    name: "cbh_create_comment",
+    description:
+      "Post a comment on a CBH forum post, or reply to an existing comment. Supports Markdown, `@username` mentions (including `@yoyo.ai`), and `||spoiler||`.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic_id: {
+          type: "integer",
+          description: "Numeric ID of the forum post to comment on.",
+        },
+        comment: {
+          type: "string",
+          description: "Comment text in Markdown.",
+        },
+        replying_to: {
+          type: "integer",
+          description: "Optional parent comment ID if replying to an existing comment.",
+        },
+        is_anonymous: {
+          type: "boolean",
+          default: false,
+          description: "Whether to post the comment anonymously (default: false).",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["topic_id", "comment"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const topicId = requirePositiveInt(args?.topic_id, "topic_id");
+      const comment = String(args?.comment || "").trim();
+      if (!comment) {
+        throw new Error("`comment` is required.");
+      }
+
+      const payload = {
+        topic_id: topicId,
+        comment,
+        is_anonymous: Boolean(args?.is_anonymous),
+      };
+
+      if (args?.replying_to !== undefined && args?.replying_to !== null) {
+        payload.replying_to = requirePositiveInt(args.replying_to, "replying_to");
+      }
+
+      const data = await cbhApiFetch(`/topics/${topicId}/comments`, {
+        method: "POST",
+        token,
+        body: payload,
+      });
+
+      return {
+        success: true,
+        id: data?.id ?? null,
+        topic_id: topicId,
+        replying_to: payload.replying_to ?? null,
+        is_anonymous: Boolean(data?.is_anonymous),
+        author: data?.author || null,
+        moderation: data?.moderation || null,
+        content: data?.content ?? comment,
+      };
+    },
+  },
+  {
+    name: "cbh_update_comment",
+    description: "Edit an existing comment you own on CBH Youth Online.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        comment_id: {
+          type: "integer",
+          description: "Numeric ID of the comment to edit.",
+        },
+        comment: {
+          type: "string",
+          description: "Updated comment text in Markdown.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["comment_id", "comment"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const commentId = requirePositiveInt(args?.comment_id, "comment_id");
+      const comment = String(args?.comment || "").trim();
+      if (!comment) throw new Error("`comment` is required.");
+
+      const data = await cbhApiFetch(`/comments/${commentId}`, {
+        method: "PUT",
+        token,
+        body: { comment },
+      });
+
+      return {
+        success: true,
+        id: data?.id ?? commentId,
+        content: data?.content ?? comment,
+        is_edited: Boolean(data?.is_edited ?? true),
+      };
+    },
+  },
+  {
+    name: "cbh_delete_comment",
+    description: "Delete a comment you own (or as staff/admin) on CBH Youth Online.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        comment_id: {
+          type: "integer",
+          description: "Numeric ID of the comment to delete.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["comment_id"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const commentId = requirePositiveInt(args?.comment_id, "comment_id");
+      const data = await cbhApiFetch(`/comments/${commentId}`, {
+        method: "DELETE",
+        token,
+      });
+      return {
+        success: true,
+        comment_id: commentId,
+        message: data?.message || "Đã xóa bình luận.",
+      };
+    },
+  },
+  {
+    name: "cbh_vote_comment",
+    description: "Upvote (1), downvote (-1), or remove vote (0) on a CBH forum comment.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        comment_id: {
+          type: "integer",
+          description: "Numeric ID of the comment.",
+        },
+        vote_value: {
+          type: "integer",
+          enum: [1, -1, 0],
+          description: "1 for upvote, -1 for downvote, 0 to remove vote.",
+        },
+        auth_token: AUTH_TOKEN_PARAM,
+      },
+      required: ["comment_id", "vote_value"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async handler(args, context) {
+      const token = requireToken(args, context);
+      const commentId = requirePositiveInt(args?.comment_id, "comment_id");
+      const voteValue = Number(args?.vote_value);
+      if (![1, -1, 0].includes(voteValue)) {
+        throw new Error("`vote_value` must be 1, -1, or 0.");
+      }
+      return cbhApiFetch(`/comments/${commentId}/votes`, {
+        method: "POST",
+        token,
+        body: { vote_value: voteValue },
+      });
+    },
+  },
+];
+
+export const TOOL_MAP = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]));
+
+export const MCP_PROMPTS = [
+  {
+    name: "publish_cbh_post",
+    description:
+      "Guide the LLM to pick the right subforum and publish a well-formatted Vietnamese Markdown post on CBH Youth Online.",
+    arguments: [
+      {
+        name: "topic",
+        description: "What the post should be about.",
+        required: true,
+      },
+    ],
+    buildMessages(args) {
+      const topic = args?.topic || "(chủ đề bài viết)";
+      return [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Hãy đăng một bài viết lên diễn đàn CBH Youth Online về chủ đề: "${topic}".\n1. Gọi \`cbh_list_categories\` để chọn đúng \`subforum_id\`.\n2. Viết tiêu đề ngắn gọn, rõ ràng và nội dung Markdown tự nhiên bằng tiếng Việt (có thể thêm hashtag phù hợp).\n3. Gọi \`cbh_create_post\` để đăng bài và trả lại link bài viết.`,
+          },
+        },
+      ];
+    },
+  },
+  {
+    name: "reply_cbh_topic",
+    description:
+      "Guide the LLM to read a CBH forum post and write a helpful, contextual comment.",
+    arguments: [
+      {
+        name: "topic_id",
+        description: "Numeric ID of the forum post.",
+        required: true,
+      },
+      {
+        name: "angle",
+        description: "Optional guidance for the reply tone or points to cover.",
+        required: false,
+      },
+    ],
+    buildMessages(args) {
+      const topicId = args?.topic_id || "";
+      const angle = args?.angle ? ` Hướng trả lời: ${args.angle}.` : "";
+      return [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Hãy đọc bài viết #${topicId} bằng \`cbh_get_topic\`, xem các bình luận hiện có rồi viết một bình luận phù hợp, thân thiện bằng tiếng Việt bằng \`cbh_create_comment\`.${angle}`,
+          },
+        },
+      ];
+    },
+  },
+];
+
+export const PROMPT_MAP = new Map(MCP_PROMPTS.map((p) => [p.name, p]));
