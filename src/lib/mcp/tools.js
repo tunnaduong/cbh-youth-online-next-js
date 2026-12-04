@@ -542,6 +542,9 @@ export const MCP_TOOLS = [
         content_markdown: topic?.description ?? null,
         content_text: stripHtml(topic?.content || topic?.description || ""),
         image_urls: topic?.image_urls || [],
+        document_urls: topic?.document_urls || [],
+        images: topic?.images || [],
+        documents: topic?.documents || [],
         votes_count: Array.isArray(topic?.votes)
           ? topic.votes.reduce((sum, v) => sum + Number(v.vote_value || 0), 0)
           : 0,
@@ -790,7 +793,7 @@ export const MCP_TOOLS = [
   {
     name: "cbh_update_post",
     description:
-      "Update an existing CBH forum post you own (or as staff/admin). Replaces title, description, and optional subforum/privacy.",
+      "Update an existing CBH forum post you own (or as staff/admin). Can edit `title`/`description`/`subforum_id`/`privacy` AND/OR attach images (`image_urls`) and documents (`document_urls`, `documents`) after the post was created — all external URLs are downloaded and saved into the CBH API CDN. `title` and `description` are optional: if omitted, existing values are preserved automatically. By default new images/documents are appended to existing ones; set `replace_images: true` or `replace_documents: true` to replace them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -801,11 +804,11 @@ export const MCP_TOOLS = [
         title: {
           type: "string",
           maxLength: 255,
-          description: "Updated post title (max 255 characters).",
+          description: "Optional updated post title (omit to keep current title).",
         },
         description: {
           type: "string",
-          description: "Updated post body in Markdown.",
+          description: "Optional updated post body in Markdown (omit to keep current body).",
         },
         subforum_id: {
           type: "integer",
@@ -820,9 +823,87 @@ export const MCP_TOOLS = [
           type: "boolean",
           description: "Optional anonymous flag.",
         },
+        image_urls: {
+          type: "array",
+          maxItems: 10,
+          items: { type: "string", format: "uri" },
+          description:
+            "Optional list of public http(s) image URLs to download and save to the CBH API CDN as attachments on this post.",
+        },
+        document_urls: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            oneOf: [
+              { type: "string", format: "uri" },
+              {
+                type: "object",
+                properties: {
+                  url: { type: "string", format: "uri" },
+                  filename: {
+                    type: "string",
+                    description: "Optional filename with extension (.pdf, .doc, .docx, .txt).",
+                  },
+                },
+                required: ["url"],
+                additionalProperties: false,
+              },
+            ],
+          },
+          description:
+            "Optional list of public http(s) document URLs (.pdf, .doc, .docx, .txt) to download and save to the CBH API CDN.",
+        },
+        documents: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            properties: {
+              filename: {
+                type: "string",
+                description: "Filename ending in .pdf, .doc, .docx, or .txt.",
+              },
+              content: {
+                type: "string",
+                description: "File contents (plain UTF-8 text for .txt, or base64 for binary files).",
+              },
+              encoding: {
+                type: "string",
+                enum: ["utf8", "base64"],
+                default: "utf8",
+                description: "Encoding of `content`: `utf8` (default) or `base64`.",
+              },
+            },
+            required: ["filename", "content"],
+            additionalProperties: false,
+          },
+          description: "Optional inline document attachments (.pdf, .doc, .docx, .txt).",
+        },
+        replace_images: {
+          type: "boolean",
+          default: false,
+          description:
+            "If true, replaces existing post images instead of appending (default: false, keeps existing images).",
+        },
+        replace_documents: {
+          type: "boolean",
+          default: false,
+          description:
+            "If true, replaces existing post documents instead of appending (default: false, keeps existing documents).",
+        },
+        kept_image_ids: {
+          type: "string",
+          description:
+            "Optional comma-separated existing CDN image IDs to keep (advanced; overrides `replace_images`).",
+        },
+        kept_document_ids: {
+          type: "string",
+          description:
+            "Optional comma-separated existing CDN document IDs to keep (advanced; overrides `replace_documents`).",
+        },
         auth_token: AUTH_TOKEN_PARAM,
       },
-      required: ["topic_id", "title", "description"],
+      required: ["topic_id"],
       additionalProperties: false,
     },
     annotations: {
@@ -834,25 +915,112 @@ export const MCP_TOOLS = [
     async handler(args, context) {
       const token = requireToken(args, context);
       const topicId = requirePositiveInt(args?.topic_id, "topic_id");
-      const title = String(args?.title || "").trim();
-      const description = String(args?.description || "").trim();
 
-      if (!title) throw new Error("`title` is required.");
-      if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
-      if (!description) throw new Error("`description` is required.");
+      let title = typeof args?.title === "string" ? args.title.trim() : "";
+      let description = typeof args?.description === "string" ? args.description.trim() : "";
+      let existingTopic = null;
 
-      const payload = { title, description };
-      if (args?.subforum_id !== undefined && args?.subforum_id !== null) {
-        payload.subforum_id = requirePositiveInt(args.subforum_id, "subforum_id");
+      if (!title || !description) {
+        const fetched = await cbhApiFetch(`/topics/${topicId}`, { token });
+        existingTopic = fetched?.topic || fetched;
+        if (!title) title = String(existingTopic?.title || "").trim();
+        if (!description) {
+          description = String(
+            existingTopic?.description || stripHtml(existingTopic?.content || "") || ""
+          ).trim();
+        }
       }
-      if (args?.privacy) payload.privacy = args.privacy;
-      if (typeof args?.anonymous === "boolean") payload.anonymous = args.anonymous;
 
-      const data = await cbhApiFetch(`/topics/${topicId}`, {
-        method: "PUT",
-        token,
-        body: payload,
-      });
+      if (!title) throw new Error("`title` is required (could not read existing title).");
+      if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
+      if (!description) {
+        throw new Error("`description` is required (could not read existing description).");
+      }
+
+      const imageUrls = Array.isArray(args?.image_urls) ? args.image_urls.filter(Boolean) : [];
+      const docUrls = Array.isArray(args?.document_urls) ? args.document_urls.filter(Boolean) : [];
+      const inlineDocs = Array.isArray(args?.documents) ? args.documents.filter(Boolean) : [];
+
+      if (imageUrls.length > 10) {
+        throw new Error("At most 10 images can be attached per request.");
+      }
+      if (docUrls.length + inlineDocs.length > 5) {
+        throw new Error("At most 5 document files can be attached per request.");
+      }
+
+      const subforumId =
+        args?.subforum_id !== undefined && args?.subforum_id !== null
+          ? requirePositiveInt(args.subforum_id, "subforum_id")
+          : null;
+
+      const hasFiles = imageUrls.length > 0 || docUrls.length > 0 || inlineDocs.length > 0;
+      let data;
+
+      if (hasFiles) {
+        const [downloadedImages, downloadedDocs] = await Promise.all([
+          Promise.all(imageUrls.map((u, idx) => downloadPostImageForUpload(u, idx))),
+          Promise.all(docUrls.map((d, idx) => downloadDocumentForUpload(d, idx))),
+        ]);
+        const builtInlineDocs = inlineDocs.map((d, idx) => buildInlineDocumentForUpload(d, idx));
+        const allDocs = [...downloadedDocs, ...builtInlineDocs];
+
+        const form = new FormData();
+        // PHP does not parse multipart/form-data on native PUT; use Laravel _method spoofing.
+        form.append("_method", "PUT");
+        form.append("title", title);
+        form.append("description", description);
+        if (subforumId !== null) form.append("subforum_id", String(subforumId));
+        if (args?.privacy) form.append("privacy", args.privacy);
+        if (typeof args?.anonymous === "boolean") {
+          form.append("anonymous", args.anonymous ? "1" : "0");
+        }
+
+        if (typeof args?.kept_image_ids === "string") {
+          form.append("kept_image_ids", args.kept_image_ids);
+        } else if (args?.replace_images === true) {
+          form.append("kept_image_ids", "");
+        }
+
+        if (typeof args?.kept_document_ids === "string") {
+          form.append("kept_document_ids", args.kept_document_ids);
+        } else if (args?.replace_documents === true) {
+          form.append("kept_document_ids", "");
+        }
+
+        for (const img of downloadedImages) {
+          form.append("image_files[]", img.blob, img.filename);
+        }
+        for (const doc of allDocs) {
+          form.append("document_files[]", doc.blob, doc.filename);
+        }
+
+        data = await cbhApiFetch(`/topics/${topicId}`, {
+          method: "POST",
+          token,
+          body: form,
+        });
+      } else {
+        const payload = { title, description };
+        if (subforumId !== null) payload.subforum_id = subforumId;
+        if (args?.privacy) payload.privacy = args.privacy;
+        if (typeof args?.anonymous === "boolean") payload.anonymous = args.anonymous;
+        if (typeof args?.kept_image_ids === "string") {
+          payload.kept_image_ids = args.kept_image_ids;
+        } else if (args?.replace_images === true) {
+          payload.kept_image_ids = "";
+        }
+        if (typeof args?.kept_document_ids === "string") {
+          payload.kept_document_ids = args.kept_document_ids;
+        } else if (args?.replace_documents === true) {
+          payload.kept_document_ids = "";
+        }
+
+        data = await cbhApiFetch(`/topics/${topicId}`, {
+          method: "PUT",
+          token,
+          body: payload,
+        });
+      }
 
       const topic = data?.topic || data;
       return {
@@ -860,6 +1028,8 @@ export const MCP_TOOLS = [
         id: topic?.id ?? topicId,
         title: topic?.title ?? title,
         url: buildTopicUrl(topic),
+        image_urls: topic?.image_urls || [],
+        document_urls: topic?.document_urls || [],
         message: data?.message || "Cập nhật bài viết thành công.",
       };
     },

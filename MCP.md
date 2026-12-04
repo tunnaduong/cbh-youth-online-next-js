@@ -85,7 +85,7 @@ claude mcp add --transport http cbh-forum https://www.chuyenbienhoa.com/api/mcp 
 | `cbh_get_topic` | Đọc chi tiết bài viết và các bình luận |
 | `cbh_get_comments` | Lấy danh sách bình luận của một bài viết |
 | `cbh_create_post` | **Đăng bài viết mới** (Markdown, `@mention`, `#hashtag`, `\|\|spoiler\|\|`, `subforum_id`, `privacy`, `anonymous`, đính kèm ảnh `image_urls` và tài liệu `document_urls` / `documents`) |
-| `cbh_update_post` | Chỉnh sửa bài viết |
+| `cbh_update_post` | Chỉnh sửa bài viết & **đính kèm/thay thế ảnh (`image_urls`), tài liệu (`document_urls`, `documents`) sau khi đã đăng** (không cần nhập lại `title`/`description` nếu chỉ thêm tệp) |
 | `cbh_delete_post` | Xóa bài viết |
 | `cbh_vote_post` | Upvote (`1`), downvote (`-1`) hoặc bỏ vote (`0`) bài viết |
 | `cbh_create_comment` | **Đăng bình luận** hoặc trả lời bình luận (`replying_to`, `is_anonymous`, `@yoyo.ai`) |
