@@ -53,6 +53,7 @@ const STATIC_ROUTES: string[] = [
   "/help",
   "/jobs",
   "/login",
+  "/oauth/authorize",
   "/password/reset",
   "/policy/forum-rules",
   "/policy/privacy",

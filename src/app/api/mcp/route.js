@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { extractTokenFromRequest, getWebBaseUrl } from "@/lib/mcp/client";
+import { extractTokenFromRequest } from "@/lib/mcp/client";
+import {
+  buildWwwAuthenticateHeader,
+  getCanonicalOrigin,
+} from "@/lib/mcp/oauth";
 import {
   getServerDiscoveryInfo,
   handleJsonRpcMessage,
@@ -14,7 +18,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Accept, Authorization, X-CBH-Token, Mcp-Session-Id, MCP-Protocol-Version",
-  "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
+  "Access-Control-Expose-Headers":
+    "Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate",
 };
 
 function withCors(headers = {}) {
@@ -23,6 +28,22 @@ function withCors(headers = {}) {
     "Cache-Control": "no-store",
     ...headers,
   };
+}
+
+function unauthorizedResponse(request) {
+  return NextResponse.json(
+    {
+      error: "unauthorized",
+      error_description:
+        "Authentication required. Authenticate via OAuth or provide an Authorization: Bearer <sanctum_token> header.",
+    },
+    {
+      status: 401,
+      headers: withCors({
+        "WWW-Authenticate": buildWwwAuthenticateHeader(request),
+      }),
+    }
+  );
 }
 
 export async function OPTIONS() {
@@ -34,16 +55,26 @@ export async function OPTIONS() {
 
 export async function GET(request) {
   const accept = (request.headers.get("accept") || "").toLowerCase();
-  // Per MCP Streamable HTTP spec, a stateless server without an inbound SSE stream
-  // returns 405 Method Not Allowed when a client requests an SSE stream via GET.
-  if (accept.includes("text/event-stream") && !accept.includes("application/json")) {
-    return new NextResponse("Method Not Allowed: use POST for Streamable HTTP MCP requests.", {
-      status: 405,
-      headers: withCors({ Allow: "POST, DELETE, OPTIONS" }),
-    });
+  const wantsSse =
+    accept.includes("text/event-stream") && !accept.includes("application/json");
+
+  if (wantsSse) {
+    const token = extractTokenFromRequest(request);
+    if (!token) {
+      return unauthorizedResponse(request);
+    }
+    // Per MCP Streamable HTTP spec, a stateless server without an inbound SSE stream
+    // returns 405 Method Not Allowed when an authenticated client opens an SSE stream.
+    return new NextResponse(
+      "Method Not Allowed: use POST for Streamable HTTP MCP requests.",
+      {
+        status: 405,
+        headers: withCors({ Allow: "POST, DELETE, OPTIONS" }),
+      }
+    );
   }
 
-  const endpointUrl = `${getWebBaseUrl()}/api/mcp`;
+  const endpointUrl = `${getCanonicalOrigin(request)}/api/mcp`;
   return NextResponse.json(getServerDiscoveryInfo(endpointUrl), {
     status: 200,
     headers: withCors(),
@@ -55,6 +86,13 @@ export async function DELETE() {
 }
 
 export async function POST(request) {
+  const token = extractTokenFromRequest(request);
+  if (!token) {
+    // Returning 401 + WWW-Authenticate(resource_metadata) triggers automatic OAuth 2.1
+    // login & consent flow in Claude Code, Cursor, Claude Desktop, and other MCP clients.
+    return unauthorizedResponse(request);
+  }
+
   let payload;
   try {
     payload = await request.json();
@@ -69,9 +107,7 @@ export async function POST(request) {
     );
   }
 
-  const context = {
-    token: extractTokenFromRequest(request),
-  };
+  const context = { token };
 
   const protocolHeader =
     request.headers.get("mcp-protocol-version") || SUPPORTED_PROTOCOL_VERSIONS[0];

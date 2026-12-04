@@ -187,6 +187,7 @@ export async function handleJsonRpcMessage(message, context) {
 }
 
 export function getServerDiscoveryInfo(endpointUrl) {
+  const origin = endpointUrl.replace(/\/api\/mcp$/, "");
   return {
     name: MCP_SERVER_INFO.name,
     version: MCP_SERVER_INFO.version,
@@ -194,11 +195,18 @@ export function getServerDiscoveryInfo(endpointUrl) {
     supportedProtocolVersions: SUPPORTED_PROTOCOL_VERSIONS,
     endpoint: endpointUrl,
     authentication: {
-      header: "Authorization: Bearer <sanctum_token>",
+      oauth2: {
+        protectedResourceMetadata: `${origin}/.well-known/oauth-protected-resource`,
+        authorizationServerMetadata: `${origin}/.well-known/oauth-authorization-server`,
+        authorizationEndpoint: `${origin}/oauth/authorize`,
+        tokenEndpoint: `${origin}/api/oauth/token`,
+        registrationEndpoint: `${origin}/api/oauth/register`,
+        pkce: "S256",
+      },
+      bearerHeader: "Authorization: Bearer <sanctum_token>",
       alternateHeader: "X-CBH-Token: <sanctum_token>",
-      note: "Read tools work without auth; posting, commenting, editing, deleting, and voting require a CBH Sanctum bearer token.",
     },
     tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
-    claudeCodeQuickstart: `claude mcp add --transport http cbh-forum ${endpointUrl} --header "Authorization: Bearer YOUR_CBH_SANCTUM_TOKEN"`,
+    claudeCodeQuickstart: `claude mcp add --transport http cbh-forum ${endpointUrl}`,
   };
 }
