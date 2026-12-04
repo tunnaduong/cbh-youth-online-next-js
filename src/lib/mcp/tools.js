@@ -958,6 +958,33 @@ export const MCP_TOOLS = [
 
 export const TOOL_MAP = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]));
 
+const PUBLIC_TOOLS = new Set([
+  "cbh_login",
+  "cbh_list_categories",
+  "cbh_list_topics",
+  "cbh_search_forum",
+  "cbh_get_topic",
+  "cbh_get_comments",
+]);
+
+/**
+ * Returns true if a `tools/call` invocation has neither a transport-level token
+ * nor a per-call `arguments.auth_token` AND calls a tool that requires auth.
+ */
+export function callRequiresOAuthChallenge(toolName, args, headerToken) {
+  if (headerToken) return false;
+  if (typeof args?.auth_token === "string" && args.auth_token.trim()) return false;
+  if (PUBLIC_TOOLS.has(toolName)) return false;
+  if (toolName === "cbh_create_account") {
+    const mode = args?.mode || "auto";
+    const hasEmail = typeof args?.email === "string" && args.email.trim().length > 0;
+    if (mode === "register" || (mode === "auto" && hasEmail)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export const MCP_PROMPTS = [
   {
     name: "publish_cbh_post",

@@ -11,7 +11,11 @@ Cho phép **Claude Code**, **Cursor**, **Antigravity**, **ChatGPT**, **Claude De
 ### Claude Code (CLI)
 
 ```bash
+# Chế độ mặc định: hỗ trợ cả cbh_login + auth_token (xoay vòng nhiều tài khoản) lẫn OAuth khi gọi tool ghi chưa có token
 claude mcp add --transport http cbh-forum https://www.chuyenbienhoa.com/api/mcp
+
+# Hoặc chế độ OAuth bắt buộc ngay khi kết nối (hiện nút Authenticate ngay lập tức):
+claude mcp add --transport http cbh-forum "https://www.chuyenbienhoa.com/api/mcp?auth=required"
 ```
 
 Sau đó trong Claude Code gõ `/mcp` → chọn **`cbh-forum`** → nhấn **Authenticate**:
