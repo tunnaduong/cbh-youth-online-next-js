@@ -10,7 +10,7 @@ import { generatePostSlug } from "@/utils/slugify";
 import AvatarFrameWrap from "@/components/profile/AvatarFrameWrap";
 import UserName from "@/components/profile/UserName";
 import StyledUsername from "@/components/profile/StyledUsername";
-import Lottie from "lottie-react";
+import Lottie from "@/components/ui/Lottie";
 import refreshAnimation from "@/assets/refresh.json";
 import { Clock, Search as SearchIcon, TrendingUp, X } from "lucide-react";
 import {

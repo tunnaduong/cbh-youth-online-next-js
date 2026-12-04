@@ -1,6 +1,6 @@
 "use client";
 
-import Lottie from "lottie-react";
+import Lottie from "@/components/ui/Lottie";
 import splash from "@/assets/splash.json";
 
 export default function LoadingScreen({ isLoading, children }) {

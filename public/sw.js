@@ -71,19 +71,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const url = new URL(event.request.url);
+
+  // Let the browser handle cross-origin requests (ads, analytics, CDN, etc.) directly
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   // Don't cache API calls - they're dynamic and can be large
   if (
     event.request.url.includes("/v1.0/") ||
     event.request.url.includes("/api/")
   ) {
-    // Network only for API - no caching
-    event.respondWith(fetch(event.request));
     return;
   }
 
   // Only cache specific static assets (images, fonts, small assets)
   // Don't cache large files or HTML pages
-  const url = new URL(event.request.url);
   const shouldCache =
     url.pathname.match(
       /\.(jpg|jpeg|png|gif|webp|svg|ico|woff|woff2|ttf|eot)$/i
@@ -92,8 +96,6 @@ self.addEventListener("fetch", (event) => {
       url.pathname.match(/\.(js|css)$/i));
 
   if (!shouldCache) {
-    // Network only for non-cacheable resources
-    event.respondWith(fetch(event.request));
     return;
   }
 

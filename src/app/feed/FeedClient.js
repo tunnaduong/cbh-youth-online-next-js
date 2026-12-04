@@ -6,7 +6,7 @@ import AdSlot from "@/components/ads/AdSlot";
 import ManagedAd from "@/components/ads/ManagedAd";
 import NativeBanner from "@/components/ads/NativeBanner";
 import { useState, useEffect, useCallback, useRef } from "react";
-import Lottie from "lottie-react";
+import Lottie from "@/components/ui/Lottie";
 import refresh from "@/assets/refresh.json";
 import { message } from "antd";
 import { useAuthContext, useTopUsersContext } from "@/contexts/Support";

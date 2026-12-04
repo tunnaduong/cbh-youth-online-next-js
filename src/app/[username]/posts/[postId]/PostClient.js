@@ -20,7 +20,7 @@ import NativeBanner from "@/components/ads/NativeBanner";
 import ManagedAd from "@/components/ads/ManagedAd";
 import { message } from "antd";
 import Link from "next/link";
-import Lottie from "lottie-react";
+import Lottie from "@/components/ui/Lottie";
 import refreshAnimation from "@/assets/refresh.json";
 import { notFound } from "next/navigation";
 import { useRouter } from "@bprogress/next/app";

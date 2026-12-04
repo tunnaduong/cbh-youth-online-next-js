@@ -3,7 +3,7 @@
 import HomeLayout from "@/layouts/HomeLayout";
 import PostItem from "@/components/forum/PostItem";
 import { useState, useEffect, useCallback, useRef } from "react";
-import Lottie from "lottie-react";
+import Lottie from "@/components/ui/Lottie";
 import refresh from "@/assets/refresh.json";
 import { message } from "antd";
 import { useAuthContext } from "@/contexts/Support";
