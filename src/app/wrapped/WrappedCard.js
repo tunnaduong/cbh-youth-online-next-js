@@ -246,397 +246,404 @@ export default function WrappedCard({
     <div className="relative aspect-square w-full select-none overflow-hidden rounded-[24px] bg-[#0b0b0d] text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-1 ring-white/10">
       <CardBackdrop theme={slide.theme} filterId={filterId} />
 
-      {/* Main Content Area */}
-      <div
-        className={`pointer-events-none relative z-20 flex h-full w-full flex-col justify-between ${
-          compact ? "p-4 pb-10" : "px-6 pt-10 pb-14 sm:px-9 sm:pt-12 sm:pb-16"
-        }`}
-      >
-        {/* Slide 1: Intro */}
-        {slide.theme === "intro" && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span
-              className={`rounded-full border border-white/20 bg-white/10 font-semibold uppercase tracking-[0.22em] text-white/90 backdrop-blur-md ${
-                compact ? "px-2.5 py-0.5 text-[9px]" : "px-3.5 py-1 text-[11px] sm:text-xs"
-              }`}
-            >
-              {slide.eyebrow}
-            </span>
-
-            <div className={compact ? "my-3" : "my-5 sm:my-6"}>
-              <AvatarCircle
-                avatarUrl={slide.avatarUrl}
-                initials={slide.initials}
-                isCommunity={slide.isCommunity}
-                sizeClass={compact ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"}
-              />
-            </div>
-
-            <div
-              style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
-              className={`font-black leading-none tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)] ${
-                compact ? "text-3xl" : "text-5xl sm:text-6xl"
-              }`}
-            >
-              {slide.yearText}
-            </div>
-
-            <h2
-              className={`mt-2 max-w-[90%] truncate font-bold tracking-tight text-white ${
-                compact ? "text-sm" : "mt-3 text-xl sm:text-2xl"
-              }`}
-            >
-              {slide.headline}
-            </h2>
-            <p
-              className={`mt-1 max-w-[90%] text-white/80 ${
-                compact ? "text-[10px]" : "text-sm sm:text-base"
-              }`}
-            >
-              {slide.subheadline}
-            </p>
-
-            {slide.badgeText && !compact && (
-              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-emerald-200 ring-1 ring-white/15 backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{slide.badgeText}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Slide 2 & Slide 3: 3 stacked giant stats (IMG_1714 & IMG_1715 style) */}
-        {(slide.theme === "messages" || slide.theme === "interactions") && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            {!compact && (
-              <span className="mb-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70 sm:mb-4">
-                {slide.eyebrow}
-              </span>
-            )}
-
-            <div
-              className={`flex w-full flex-col items-center ${
-                compact ? "gap-2.5" : "gap-5 sm:gap-7"
-              }`}
-            >
-              {(slide.stats || []).map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center">
-                  <AnimatedStatNumber
-                    value={item.value}
-                    activeKey={`${activeKey}-${idx}`}
-                    animate={animate && !compact}
-                    className={`font-black leading-[1.02] tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)] ${
-                      compact ? "text-2xl" : "text-[42px] sm:text-[58px]"
-                    }`}
-                  />
-                  <span
-                    className={`mt-0.5 font-medium text-white/90 ${
-                      compact ? "text-[10px]" : "mt-1 text-sm sm:text-lg"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {slide.footnote && !compact && (
-              <p className="mt-5 max-w-[88%] rounded-full bg-black/25 px-3.5 py-1.5 text-xs text-white/80 ring-1 ring-white/10 backdrop-blur-sm sm:text-sm">
-                {slide.footnote}
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Slide 4: Top Viewed Post */}
-        {slide.theme === "top-post" && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span
-              className={`font-semibold uppercase tracking-[0.22em] text-emerald-200/90 ${
-                compact ? "mb-2 text-[8px]" : "mb-3 text-[11px] sm:text-xs"
-              }`}
-            >
-              {slide.eyebrow}
-            </span>
-
-            {slide.post ? (
-              <>
-                <AnimatedStatNumber
-                  value={slide.post.views_count}
-                  activeKey={`${activeKey}-top-post`}
-                  animate={animate && !compact}
-                  className={`font-black leading-[1.02] tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.4)] ${
-                    compact ? "text-3xl" : "text-[48px] sm:text-[64px]"
-                  }`}
-                />
-                <span
-                  className={`font-medium text-white/90 ${
-                    compact ? "mt-0.5 text-[10px]" : "mt-1 text-sm sm:text-lg"
-                  }`}
-                >
-                  Lượt xem bài viết nổi bật nhất
-                </span>
-
-                <div
-                  className={`w-full max-w-[94%] rounded-2xl border border-white/15 bg-black/35 text-left backdrop-blur-md ${
-                    compact ? "mt-2.5 p-2.5" : "mt-5 p-4 sm:p-5"
-                  }`}
-                >
-                  <p
-                    className={`line-clamp-2 font-semibold leading-snug text-white ${
-                      compact ? "text-[11px]" : "text-sm sm:text-base"
-                    }`}
-                  >
-                    “{slide.post.title}”
-                  </p>
-
-                  {!compact && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75">
-                      <div className="flex items-center gap-3">
-                        {slide.post.author?.profile_name && (
-                          <span className="font-medium text-white/90">
-                            {slide.post.author.profile_name}
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1">
-                          <ThumbsUp className="h-3.5 w-3.5 text-emerald-300" />
-                          {formatExactNumber(slide.post.upvotes_count)}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
-                          {formatExactNumber(slide.post.comments_count)}
-                        </span>
-                      </div>
-
-                      <Link
-                        href={slide.post.url}
-                        onClick={(e) => e.stopPropagation()}
-                        className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white transition hover:bg-white/25"
-                      >
-                        <span>Đọc bài</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  )}
-                </div>
-
-                {slide.engagedPost &&
-                  slide.engagedPost.id !== slide.post.id &&
-                  !compact && (
-                    <Link
-                      href={slide.engagedPost.url}
-                      onClick={(e) => e.stopPropagation()}
-                      className="pointer-events-auto mt-3 inline-flex max-w-[94%] items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs text-white/90 transition hover:bg-white/20"
-                    >
-                      <Flame className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                      <span className="truncate">
-                        Sôi nổi nhất ({formatExactNumber(slide.engagedPost.comments_count)} bình
-                        luận): {slide.engagedPost.title}
-                      </span>
-                    </Link>
-                  )}
-              </>
-            ) : (
-              <div
-                className={`flex w-full flex-col items-center ${
-                  compact ? "gap-2" : "gap-4 sm:gap-6"
+      {/* Foreground flex column prevents content from ever overlapping corner branding */}
+      <div className="relative z-20 flex h-full w-full flex-col">
+        {/* Main Content Area */}
+        <div
+          className={`pointer-events-none flex min-h-0 flex-1 flex-col items-center justify-center ${
+            compact ? "p-3 pb-1" : "px-5 pt-5 pb-2 sm:px-8 sm:pt-8 sm:pb-3"
+          }`}
+        >
+          {/* Slide 1: Intro */}
+          {slide.theme === "intro" && (
+            <div className="flex w-full flex-col items-center justify-center text-center">
+              <span
+                className={`rounded-full border border-white/20 bg-white/10 font-semibold uppercase tracking-[0.22em] text-white/90 backdrop-blur-md ${
+                  compact ? "px-2 py-0.5 text-[8px]" : "px-3 py-1 text-[10px] sm:text-xs"
                 }`}
               >
-                {(slide.fallbackStats || []).map((item, idx) => (
+                {slide.eyebrow}
+              </span>
+
+              <div className={compact ? "my-2.5" : "my-3.5 sm:my-5"}>
+                <AvatarCircle
+                  avatarUrl={slide.avatarUrl}
+                  initials={slide.initials}
+                  isCommunity={slide.isCommunity}
+                  sizeClass={compact ? "h-14 w-14" : "h-20 w-20 sm:h-28 sm:w-28"}
+                />
+              </div>
+
+              <div
+                style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
+                className={`font-black leading-none tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)] ${
+                  compact ? "text-2xl" : "text-4xl sm:text-6xl"
+                }`}
+              >
+                {slide.yearText}
+              </div>
+
+              <h2
+                className={`max-w-[92%] truncate font-bold tracking-tight text-white ${
+                  compact ? "mt-1.5 text-xs" : "mt-2 text-lg sm:mt-3 sm:text-2xl"
+                }`}
+              >
+                {slide.headline}
+              </h2>
+              <p
+                className={`mt-1 max-w-[92%] truncate text-white/80 ${
+                  compact ? "text-[9px]" : "text-xs sm:text-base"
+                }`}
+              >
+                {slide.subheadline}
+              </p>
+
+              {slide.badgeText && !compact && (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-200 ring-1 ring-white/15 backdrop-blur-sm sm:mt-4 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{slide.badgeText}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Slide 2 & Slide 3: 3 stacked giant stats (IMG_1714 & IMG_1715 style) */}
+          {(slide.theme === "messages" || slide.theme === "interactions") && (
+            <div className="flex w-full flex-col items-center justify-center text-center">
+              {!compact && (
+                <span className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70 sm:mb-4 sm:text-[11px]">
+                  {slide.eyebrow}
+                </span>
+              )}
+
+              <div
+                className={`flex w-full flex-col items-center ${
+                  compact ? "gap-2" : "gap-3.5 sm:gap-6"
+                }`}
+              >
+                {(slide.stats || []).map((item, idx) => (
                   <div key={idx} className="flex flex-col items-center">
                     <AnimatedStatNumber
                       value={item.value}
-                      activeKey={`${activeKey}-fb-${idx}`}
+                      activeKey={`${activeKey}-${idx}`}
                       animate={animate && !compact}
-                      className={`font-black leading-[1.02] tracking-tight text-white ${
-                        compact ? "text-2xl" : "text-[42px] sm:text-[54px]"
+                      className={`font-black leading-[1.02] tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)] ${
+                        compact ? "text-xl" : "text-[34px] sm:text-[54px]"
                       }`}
                     />
                     <span
-                      className={`mt-0.5 font-medium text-white/85 ${
-                        compact ? "text-[10px]" : "mt-1 text-sm sm:text-base"
+                      className={`mt-0.5 font-medium text-white/90 ${
+                        compact ? "text-[9px]" : "text-xs sm:mt-1 sm:text-base"
                       }`}
                     >
                       {item.label}
                     </span>
                   </div>
                 ))}
-                {!compact && (
-                  <p className="mt-1 max-w-[85%] text-xs text-white/75 sm:text-sm">
-                    Bạn chưa đăng bài viết công khai nào trong năm 2026 — thử viết một bài chia sẻ
-                    nhé!
-                  </p>
-                )}
               </div>
-            )}
-          </div>
-        )}
 
-        {/* Slide 5: Rhythm & Persona */}
-        {slide.theme === "rhythm" && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span
-              className={`rounded-full border border-white/20 bg-white/10 font-semibold uppercase tracking-[0.2em] text-fuchsia-200 ${
-                compact ? "px-2 py-0.5 text-[8px]" : "px-3 py-1 text-[11px]"
-              }`}
-            >
-              {slide.persona?.tag || slide.eyebrow}
-            </span>
-
-            <h3
-              style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
-              className={`mt-2.5 max-w-[92%] font-black leading-tight tracking-tight text-white ${
-                compact ? "text-base" : "mt-3 text-2xl sm:text-3xl"
-              }`}
-            >
-              {slide.persona?.title}
-            </h3>
-
-            {!compact && slide.persona?.subtitle && (
-              <p className="mt-2 max-w-[88%] text-xs leading-relaxed text-white/80 sm:text-sm">
-                {slide.persona.subtitle}
-              </p>
-            )}
-
-            <div
-              className={`grid w-full max-w-[94%] grid-cols-2 ${
-                compact ? "mt-2.5 gap-1.5" : "mt-5 gap-2.5 sm:gap-3"
-              }`}
-            >
-              {(slide.highlights || []).map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-xl border border-white/12 bg-white/8 backdrop-blur-sm ${
-                    compact ? "p-2" : "p-3 sm:p-3.5"
-                  }`}
-                >
-                  <div
-                    style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
-                    className={`font-extrabold text-white ${
-                      compact ? "text-xs" : "text-base sm:text-xl"
-                    }`}
-                  >
-                    {item.valueText}
-                  </div>
-                  <div
-                    className={`mt-0.5 text-white/75 ${
-                      compact ? "text-[9px]" : "mt-1 text-[11px] sm:text-xs"
-                    }`}
-                  >
-                    {item.label}
-                  </div>
-                </div>
-              ))}
+              {slide.footnote && !compact && (
+                <p className="mt-3 max-w-[92%] truncate rounded-full bg-black/25 px-3 py-1 text-[11px] text-white/85 ring-1 ring-white/10 backdrop-blur-sm sm:mt-5 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                  {slide.footnote}
+                </p>
+              )}
             </div>
+          )}
 
-            {slide.partner && !compact && (
-              <div className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3.5 py-1.5 text-xs text-white/90 backdrop-blur-sm">
-                <Eye className="hidden" />
-                <span className="text-white/70">Cạ cứng chat 2026:</span>
-                <span className="font-semibold text-white">{slide.partner.profile_name}</span>
-                <span className="text-emerald-300">
-                  ({formatExactNumber(slide.partner.messages_count)} tin)
-                </span>
-              </div>
-            )}
-          </div>
-        )}
+          {/* Slide 4: Top Viewed Post */}
+          {slide.theme === "top-post" && (
+            <div className="flex w-full flex-col items-center justify-center text-center">
+              <span
+                className={`font-semibold uppercase tracking-[0.22em] text-emerald-200/90 ${
+                  compact ? "mb-1.5 text-[7px]" : "mb-2 text-[10px] sm:mb-3 sm:text-xs"
+                }`}
+              >
+                {slide.eyebrow}
+              </span>
 
-        {/* Slide 6: Summary (EXACT IMG_1716 layout) */}
-        {slide.theme === "summary" && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className={compact ? "mb-3" : "mb-5 sm:mb-6"}>
-              <AvatarCircle
-                avatarUrl={slide.avatarUrl}
-                initials={slide.initials}
-                isCommunity={slide.isCommunity}
-                sizeClass={compact ? "h-20 w-20" : "h-36 w-36 sm:h-44 sm:w-44"}
-              />
-            </div>
-
-            <div
-              className={`grid w-full max-w-[92%] grid-cols-2 ${
-                compact ? "gap-2" : "gap-4 sm:gap-6"
-              }`}
-            >
-              {(slide.topPair || []).map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center">
+              {slide.post ? (
+                <>
                   <AnimatedStatNumber
-                    value={item.value}
-                    activeKey={`${activeKey}-pair-${idx}`}
+                    value={slide.post.views_count}
+                    activeKey={`${activeKey}-top-post`}
                     animate={animate && !compact}
-                    className={`font-black leading-[1.02] tracking-tight text-white ${
-                      compact ? "text-xl" : "text-[34px] sm:text-[46px]"
+                    className={`font-black leading-[1.02] tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.4)] ${
+                      compact ? "text-2xl" : "text-[40px] sm:text-[60px]"
                     }`}
                   />
+                  <span
+                    className={`font-medium text-white/90 ${
+                      compact ? "mt-0.5 text-[9px]" : "mt-1 text-xs sm:text-base"
+                    }`}
+                  >
+                    Lượt xem bài viết nổi bật nhất
+                  </span>
+
+                  <div
+                    className={`w-full max-w-[95%] rounded-2xl border border-white/15 bg-black/35 text-left backdrop-blur-md ${
+                      compact ? "mt-2 p-2" : "mt-3 p-3 sm:mt-5 sm:p-4"
+                    }`}
+                  >
+                    <p
+                      className={`line-clamp-2 font-semibold leading-snug text-white ${
+                        compact ? "text-[10px]" : "text-xs sm:text-base"
+                      }`}
+                    >
+                      “{slide.post.title}”
+                    </p>
+
+                    {!compact && (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/75 sm:mt-3 sm:text-xs">
+                        <div className="flex items-center gap-2.5 sm:gap-3">
+                          {slide.post.author?.profile_name && (
+                            <span className="max-w-[110px] truncate font-medium text-white/90">
+                              {slide.post.author.profile_name}
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1">
+                            <ThumbsUp className="h-3.5 w-3.5 text-emerald-300" />
+                            {formatExactNumber(slide.post.upvotes_count)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
+                            {formatExactNumber(slide.post.comments_count)}
+                          </span>
+                        </div>
+
+                        <Link
+                          href={slide.post.url}
+                          onClick={(e) => e.stopPropagation()}
+                          className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white transition hover:bg-white/25"
+                        >
+                          <span>Đọc bài</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+
+                  {slide.engagedPost &&
+                    slide.engagedPost.id !== slide.post.id &&
+                    !compact && (
+                      <Link
+                        href={slide.engagedPost.url}
+                        onClick={(e) => e.stopPropagation()}
+                        className="pointer-events-auto mt-2.5 inline-flex max-w-[95%] items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] text-white/90 transition hover:bg-white/20 sm:mt-3 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                      >
+                        <Flame className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <span className="truncate">
+                          Sôi nổi nhất ({formatExactNumber(slide.engagedPost.comments_count)} bình
+                          luận): {slide.engagedPost.title}
+                        </span>
+                      </Link>
+                    )}
+                </>
+              ) : (
+                <div
+                  className={`flex w-full flex-col items-center ${
+                    compact ? "gap-1.5" : "gap-3 sm:gap-5"
+                  }`}
+                >
+                  {(slide.fallbackStats || []).map((item, idx) => (
+                    <div key={idx} className="flex flex-col items-center">
+                      <AnimatedStatNumber
+                        value={item.value}
+                        activeKey={`${activeKey}-fb-${idx}`}
+                        animate={animate && !compact}
+                        className={`font-black leading-[1.02] tracking-tight text-white ${
+                          compact ? "text-xl" : "text-[34px] sm:text-[50px]"
+                        }`}
+                      />
+                      <span
+                        className={`mt-0.5 font-medium text-white/85 ${
+                          compact ? "text-[9px]" : "text-xs sm:mt-1 sm:text-base"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                  {!compact && (
+                    <p className="mt-1 max-w-[88%] text-[11px] text-white/75 sm:text-xs">
+                      Bạn chưa đăng bài viết công khai nào trong năm 2026 — thử viết một bài chia sẻ
+                      nhé!
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Slide 5: Rhythm & Persona */}
+          {slide.theme === "rhythm" && (
+            <div className="flex w-full flex-col items-center justify-center text-center">
+              <span
+                className={`rounded-full border border-white/20 bg-white/10 font-semibold uppercase tracking-[0.2em] text-fuchsia-200 ${
+                  compact ? "px-2 py-0.5 text-[7px]" : "px-2.5 py-0.5 text-[10px] sm:px-3 sm:py-1 sm:text-[11px]"
+                }`}
+              >
+                {slide.persona?.tag || slide.eyebrow}
+              </span>
+
+              <h3
+                style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
+                className={`max-w-[94%] font-black leading-tight tracking-tight text-white ${
+                  compact ? "mt-2 text-sm" : "mt-2 text-lg sm:mt-3 sm:text-3xl"
+                }`}
+              >
+                {slide.persona?.title}
+              </h3>
+
+              {!compact && slide.persona?.subtitle && (
+                <p className="mt-1.5 line-clamp-2 max-w-[90%] text-[11px] leading-snug text-white/80 sm:mt-2 sm:text-sm">
+                  {slide.persona.subtitle}
+                </p>
+              )}
+
+              <div
+                className={`grid w-full max-w-[96%] grid-cols-2 ${
+                  compact ? "mt-2 gap-1.5" : "mt-3 gap-2 sm:mt-5 sm:gap-3"
+                }`}
+              >
+                {(slide.highlights || []).map((item, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-xl border border-white/12 bg-white/8 backdrop-blur-sm ${
+                      compact ? "p-1.5" : "p-2 sm:p-3.5"
+                    }`}
+                  >
+                    <div
+                      style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
+                      className={`truncate font-extrabold text-white ${
+                        compact ? "text-[11px]" : "text-sm sm:text-xl"
+                      }`}
+                    >
+                      {item.valueText}
+                    </div>
+                    <div
+                      className={`mt-0.5 truncate text-white/75 ${
+                        compact ? "text-[8px]" : "text-[10px] sm:mt-1 sm:text-xs"
+                      }`}
+                    >
+                      {item.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {slide.partner && !compact && (
+                <div className="mt-2.5 inline-flex max-w-[96%] items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-[11px] text-white/90 backdrop-blur-sm sm:mt-3.5 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                  <Eye className="hidden" />
+                  <span className="truncate text-white/75">
+                    Cạ cứng chat 2026:{" "}
+                    <strong className="font-semibold text-white">
+                      {slide.partner.profile_name}
+                    </strong>{" "}
+                    <span className="text-emerald-300">
+                      ({formatExactNumber(slide.partner.messages_count)} tin)
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Slide 6: Summary (EXACT IMG_1716 layout) */}
+          {slide.theme === "summary" && (
+            <div className="flex w-full flex-col items-center justify-center text-center">
+              <div className={compact ? "mb-2.5" : "mb-3.5 sm:mb-6"}>
+                <AvatarCircle
+                  avatarUrl={slide.avatarUrl}
+                  initials={slide.initials}
+                  isCommunity={slide.isCommunity}
+                  sizeClass={compact ? "h-16 w-16" : "h-28 w-28 sm:h-44 sm:w-44"}
+                />
+              </div>
+
+              <div
+                className={`grid w-full max-w-[94%] grid-cols-2 ${
+                  compact ? "gap-2" : "gap-3 sm:gap-6"
+                }`}
+              >
+                {(slide.topPair || []).map((item, idx) => (
+                  <div key={idx} className="flex flex-col items-center">
+                    <AnimatedStatNumber
+                      value={item.value}
+                      activeKey={`${activeKey}-pair-${idx}`}
+                      animate={animate && !compact}
+                      className={`font-black leading-[1.02] tracking-tight text-white ${
+                        compact ? "text-lg" : "text-[28px] sm:text-[46px]"
+                      }`}
+                    />
+                    <span
+                      className={`mt-1 font-medium text-white/90 ${
+                        compact ? "text-[9px]" : "text-xs sm:text-base"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {slide.bottomStat && (
+                <div className={`flex flex-col items-center ${compact ? "mt-2.5" : "mt-3.5 sm:mt-6"}`}>
+                  <div className="flex items-baseline justify-center gap-1.5 sm:gap-2">
+                    <AnimatedStatNumber
+                      value={slide.bottomStat.value}
+                      activeKey={`${activeKey}-countdown`}
+                      animate={animate && !compact}
+                      compact={false}
+                      className={`font-black leading-[1.02] tracking-tight text-white ${
+                        compact ? "text-xl" : "text-[32px] sm:text-[50px]"
+                      }`}
+                    />
+                    <span
+                      style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
+                      className={`font-black leading-[1.02] tracking-tight text-white ${
+                        compact ? "text-lg" : "text-[28px] sm:text-[44px]"
+                      }`}
+                    >
+                      {slide.bottomStat.unit}
+                    </span>
+                  </div>
                   <span
                     className={`mt-1 font-medium text-white/90 ${
-                      compact ? "text-[10px]" : "text-xs sm:text-base"
+                      compact ? "text-[9px]" : "text-xs sm:text-base"
                     }`}
                   >
-                    {item.label}
+                    {slide.bottomStat.label}
                   </span>
                 </div>
-              ))}
+              )}
             </div>
-
-            {slide.bottomStat && (
-              <div className={`flex flex-col items-center ${compact ? "mt-3" : "mt-5 sm:mt-7"}`}>
-                <div className="flex items-baseline justify-center gap-2">
-                  <AnimatedStatNumber
-                    value={slide.bottomStat.value}
-                    activeKey={`${activeKey}-countdown`}
-                    animate={animate && !compact}
-                    compact={false}
-                    className={`font-black leading-[1.02] tracking-tight text-white ${
-                      compact ? "text-2xl" : "text-[38px] sm:text-[52px]"
-                    }`}
-                  />
-                  <span
-                    style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
-                    className={`font-black leading-[1.02] tracking-tight text-white ${
-                      compact ? "text-xl" : "text-[32px] sm:text-[46px]"
-                    }`}
-                  >
-                    {slide.bottomStat.unit}
-                  </span>
-                </div>
-                <span
-                  className={`mt-1 font-medium text-white/90 ${
-                    compact ? "text-[10px]" : "text-xs sm:text-base"
-                  }`}
-                >
-                  {slide.bottomStat.label}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Persistent Corner Branding (matches IMG_1714, IMG_1715, IMG_1716) */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between ${
-          compact ? "px-3.5 pb-3" : "px-5 pb-4 sm:px-7 sm:pb-6"
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/logo.png"
-            alt="CYO"
-            className={`object-contain brightness-0 invert opacity-90 ${
-              compact ? "h-6 w-6" : "h-9 w-9 sm:h-11 sm:w-11"
-            }`}
-          />
+          )}
         </div>
-        <span
-          className={`font-normal tracking-tight text-white/80 ${
-            compact ? "text-[9px]" : "text-xs sm:text-sm"
+
+        {/* Persistent Corner Branding Footer (in-flow so it can never be overlapped) */}
+        <div
+          className={`pointer-events-none flex shrink-0 items-center justify-between ${
+            compact ? "px-3 pb-2.5 pt-1" : "px-5 pb-4 pt-1 sm:px-7 sm:pb-5 sm:pt-2"
           }`}
         >
-          chuyenbienhoa.com/wrapped
-        </span>
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo.png"
+              alt="CYO"
+              className={`object-contain brightness-0 invert opacity-90 ${
+                compact ? "h-5 w-5" : "h-8 w-8 sm:h-10 sm:w-10"
+              }`}
+            />
+          </div>
+          <span
+            className={`font-normal tracking-tight text-white/80 ${
+              compact ? "text-[9px]" : "text-xs sm:text-sm"
+            }`}
+          >
+            cbh.onl/wrapped
+          </span>
+        </div>
       </div>
     </div>
   );

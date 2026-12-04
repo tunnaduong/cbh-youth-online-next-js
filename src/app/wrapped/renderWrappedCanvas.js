@@ -1,5 +1,5 @@
 /**
- * Client-side 1080x1080 PNG generator for CBH Wrapped 2026 cards.
+ * Client-side 1080x1080 (1:1 square) PNG generator for CBH Wrapped 2026 cards.
  * Uses native HTML5 Canvas (zero external dependencies) and waits for
  * document.fonts.ready so Unbounded and Inter match the on-screen card.
  */
@@ -239,7 +239,7 @@ function drawCornerBranding(ctx, logoImg) {
   ctx.textAlign = "right";
   ctx.textBaseline = "bottom";
   ctx.font = `400 34px ${getFontFamily("body")}`;
-  ctx.fillText("chuyenbienhoa.com/wrapped", SIZE - 58, SIZE - 62);
+  ctx.fillText("cbh.onl/wrapped", SIZE - 58, SIZE - 62);
   ctx.restore();
 }
 
@@ -270,66 +270,66 @@ export async function renderWrappedSlideToBlob(slide) {
   if (slide.theme === "intro") {
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.font = `600 24px ${getFontFamily("body")}`;
-    ctx.fillText(slide.eyebrow || "CBH WRAPPED 2026", SIZE / 2, 165);
+    ctx.fillText(slide.eyebrow || "CBH WRAPPED 2026", SIZE / 2, 160);
 
-    await drawCircularAvatar(ctx, { ...slide, logoImg }, SIZE / 2, 330, 108);
+    await drawCircularAvatar(ctx, { ...slide, logoImg }, SIZE / 2, 325, 108);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = `900 132px ${getFontFamily("display")}`;
-    ctx.fillText(slide.yearText || "2026", SIZE / 2, 545);
+    ctx.fillText(slide.yearText || "2026", SIZE / 2, 540);
 
     ctx.font = `700 46px ${getFontFamily("body")}`;
-    ctx.fillText(slide.headline || "CBH Youth Online", SIZE / 2, 655, SIZE - 140);
+    ctx.fillText(slide.headline || "CBH Youth Online", SIZE / 2, 650, SIZE - 140);
 
     ctx.fillStyle = "rgba(255,255,255,0.82)";
     ctx.font = `400 32px ${getFontFamily("body")}`;
-    ctx.fillText(slide.subheadline || "", SIZE / 2, 718, SIZE - 140);
+    ctx.fillText(slide.subheadline || "", SIZE / 2, 712, SIZE - 140);
 
     if (slide.badgeText) {
       ctx.fillStyle = "rgba(167, 243, 208, 0.95)";
       ctx.font = `600 28px ${getFontFamily("body")}`;
-      ctx.fillText(slide.badgeText, SIZE / 2, 792, SIZE - 160);
+      ctx.fillText(slide.badgeText, SIZE / 2, 786, SIZE - 160);
     }
   } else if (slide.theme === "messages" || slide.theme === "interactions") {
     ctx.fillStyle = "rgba(255,255,255,0.72)";
     ctx.font = `600 22px ${getFontFamily("body")}`;
-    ctx.fillText(slide.eyebrow || "", SIZE / 2, 118);
+    ctx.fillText(slide.eyebrow || "", SIZE / 2, 110);
 
     const stats = slide.stats || [];
-    const yPositions = [265, 515, 765];
+    const yPositions = [240, 475, 710];
 
     stats.slice(0, 3).forEach((item, i) => {
       const y = yPositions[i];
       ctx.fillStyle = "#ffffff";
-      ctx.font = `900 108px ${getFontFamily("display")}`;
+      ctx.font = `900 106px ${getFontFamily("display")}`;
       ctx.fillText(formatWrappedNumber(item.value), SIZE / 2, y, SIZE - 120);
 
       ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.font = `500 38px ${getFontFamily("body")}`;
-      ctx.fillText(item.label, SIZE / 2, y + 84, SIZE - 140);
+      ctx.font = `500 36px ${getFontFamily("body")}`;
+      ctx.fillText(item.label, SIZE / 2, y + 82, SIZE - 140);
     });
 
     if (slide.footnote) {
       ctx.fillStyle = "rgba(255,255,255,0.78)";
       ctx.font = `500 24px ${getFontFamily("body")}`;
-      ctx.fillText(slide.footnote, SIZE / 2, 912, SIZE - 140);
+      ctx.fillText(slide.footnote, SIZE / 2, 875, SIZE - 140);
     }
   } else if (slide.theme === "top-post") {
     ctx.fillStyle = "rgba(167, 243, 208, 0.92)";
     ctx.font = `600 22px ${getFontFamily("body")}`;
-    ctx.fillText(slide.eyebrow || "BÀI VIẾT NHIỀU VIEW NHẤT", SIZE / 2, 140);
+    ctx.fillText(slide.eyebrow || "BÀI VIẾT NHIỀU VIEW NHẤT", SIZE / 2, 130);
 
     if (slide.post) {
       ctx.fillStyle = "#ffffff";
-      ctx.font = `900 124px ${getFontFamily("display")}`;
-      ctx.fillText(formatWrappedNumber(slide.post.views_count), SIZE / 2, 295, SIZE - 140);
+      ctx.font = `900 120px ${getFontFamily("display")}`;
+      ctx.fillText(formatWrappedNumber(slide.post.views_count), SIZE / 2, 275, SIZE - 140);
 
       ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.font = `500 36px ${getFontFamily("body")}`;
-      ctx.fillText("Lượt xem bài viết nổi bật nhất", SIZE / 2, 395);
+      ctx.font = `500 34px ${getFontFamily("body")}`;
+      ctx.fillText("Lượt xem bài viết nổi bật nhất", SIZE / 2, 370);
 
       ctx.save();
-      drawRoundedRect(ctx, 92, 470, SIZE - 184, 310, 32);
+      drawRoundedRect(ctx, 92, 445, SIZE - 184, 300, 32);
       ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
       ctx.fill();
       ctx.lineWidth = 2;
@@ -340,26 +340,37 @@ export async function renderWrappedSlideToBlob(slide) {
       ctx.save();
       ctx.textAlign = "left";
       ctx.fillStyle = "#ffffff";
-      ctx.font = `700 36px ${getFontFamily("body")}`;
+      ctx.font = `700 35px ${getFontFamily("body")}`;
       const lines = wrapTextLines(ctx, `“${slide.post.title}”`, SIZE - 270, 3);
       lines.forEach((line, idx) => {
-        ctx.fillText(line, 138, 550 + idx * 52);
+        ctx.fillText(line, 138, 522 + idx * 50);
       });
 
       ctx.fillStyle = "rgba(255,255,255,0.82)";
-      ctx.font = `500 26px ${getFontFamily("body")}`;
+      ctx.font = `500 25px ${getFontFamily("body")}`;
       const authorLabel = slide.post.author?.profile_name ? `${slide.post.author.profile_name}  •  ` : "";
       ctx.fillText(
         `${authorLabel}${formatExactNumber(slide.post.upvotes_count)} upvote  •  ${formatExactNumber(
           slide.post.comments_count
         )} bình luận`,
         138,
-        732
+        698
       );
       ctx.restore();
+
+      if (slide.engagedPost && slide.engagedPost.id !== slide.post.id) {
+        ctx.fillStyle = "rgba(255,255,255,0.86)";
+        ctx.font = `500 24px ${getFontFamily("body")}`;
+        ctx.fillText(
+          `Sôi nổi nhất (${formatExactNumber(slide.engagedPost.comments_count)} bình luận): ${slide.engagedPost.title}`,
+          SIZE / 2,
+          835,
+          SIZE - 150
+        );
+      }
     } else {
       const stats = slide.fallbackStats || [];
-      const yPositions = [290, 520, 750];
+      const yPositions = [260, 485, 710];
       stats.slice(0, 3).forEach((item, i) => {
         const y = yPositions[i];
         ctx.fillStyle = "#ffffff";
@@ -374,30 +385,30 @@ export async function renderWrappedSlideToBlob(slide) {
   } else if (slide.theme === "rhythm") {
     ctx.fillStyle = "rgba(240, 171, 252, 0.92)";
     ctx.font = `600 22px ${getFontFamily("body")}`;
-    ctx.fillText(slide.persona?.tag || slide.eyebrow || "", SIZE / 2, 130);
+    ctx.fillText(slide.persona?.tag || slide.eyebrow || "", SIZE / 2, 120);
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 54px ${getFontFamily("display")}`;
+    ctx.font = `900 52px ${getFontFamily("display")}`;
     const titleLines = wrapTextLines(ctx, slide.persona?.title || "", SIZE - 140, 2);
     titleLines.forEach((line, idx) => {
-      ctx.fillText(line, SIZE / 2, 215 + idx * 66);
+      ctx.fillText(line, SIZE / 2, 200 + idx * 62);
     });
 
     if (slide.persona?.subtitle) {
       ctx.fillStyle = "rgba(255,255,255,0.8)";
-      ctx.font = `400 26px ${getFontFamily("body")}`;
+      ctx.font = `400 25px ${getFontFamily("body")}`;
       const subLines = wrapTextLines(ctx, slide.persona.subtitle, SIZE - 180, 2);
       subLines.forEach((line, idx) => {
-        ctx.fillText(line, SIZE / 2, 345 + idx * 38);
+        ctx.fillText(line, SIZE / 2, 322 + idx * 36);
       });
     }
 
     const highlights = (slide.highlights || []).slice(0, 4);
     const boxW = 420;
-    const boxH = 175;
-    const gap = 36;
+    const boxH = 165;
+    const gap = 32;
     const startX = (SIZE - (boxW * 2 + gap)) / 2;
-    const startY = 445;
+    const startY = 420;
 
     highlights.forEach((h, idx) => {
       const col = idx % 2;
@@ -416,56 +427,56 @@ export async function renderWrappedSlideToBlob(slide) {
 
       ctx.fillStyle = "#ffffff";
       ctx.font = `800 38px ${getFontFamily("display")}`;
-      ctx.fillText(h.valueText, bx + boxW / 2, by + 68, boxW - 36);
+      ctx.fillText(h.valueText, bx + boxW / 2, by + 64, boxW - 36);
 
       ctx.fillStyle = "rgba(255,255,255,0.75)";
-      ctx.font = `500 24px ${getFontFamily("body")}`;
-      ctx.fillText(h.label, bx + boxW / 2, by + 125, boxW - 36);
+      ctx.font = `500 23px ${getFontFamily("body")}`;
+      ctx.fillText(h.label, bx + boxW / 2, by + 118, boxW - 36);
     });
 
     if (slide.partner) {
       ctx.fillStyle = "rgba(255,255,255,0.88)";
-      ctx.font = `500 26px ${getFontFamily("body")}`;
+      ctx.font = `500 25px ${getFontFamily("body")}`;
       ctx.fillText(
         `Cạ cứng chat 2026: ${slide.partner.profile_name} (${formatExactNumber(
           slide.partner.messages_count
         )} tin)`,
         SIZE / 2,
-        895,
+        865,
         SIZE - 140
       );
     }
   } else if (slide.theme === "summary") {
     // Exact IMG_1716 layout
-    await drawCircularAvatar(ctx, { ...slide, logoImg }, SIZE / 2, 315, 200);
+    await drawCircularAvatar(ctx, { ...slide, logoImg }, SIZE / 2, 305, 195);
 
     const pair = slide.topPair || [];
     if (pair[0]) {
       ctx.fillStyle = "#ffffff";
       ctx.font = `900 84px ${getFontFamily("display")}`;
-      ctx.fillText(formatWrappedNumber(pair[0].value), SIZE * 0.28, 615, 380);
+      ctx.fillText(formatWrappedNumber(pair[0].value), SIZE * 0.28, 600, 380);
       ctx.fillStyle = "rgba(255,255,255,0.9)";
       ctx.font = `500 34px ${getFontFamily("body")}`;
-      ctx.fillText(pair[0].label, SIZE * 0.28, 685, 380);
+      ctx.fillText(pair[0].label, SIZE * 0.28, 670, 380);
     }
     if (pair[1]) {
       ctx.fillStyle = "#ffffff";
       ctx.font = `900 84px ${getFontFamily("display")}`;
-      ctx.fillText(formatWrappedNumber(pair[1].value), SIZE * 0.72, 615, 380);
+      ctx.fillText(formatWrappedNumber(pair[1].value), SIZE * 0.72, 600, 380);
       ctx.fillStyle = "rgba(255,255,255,0.9)";
       ctx.font = `500 34px ${getFontFamily("body")}`;
-      ctx.fillText(pair[1].label, SIZE * 0.72, 685, 380);
+      ctx.fillText(pair[1].label, SIZE * 0.72, 670, 380);
     }
 
     if (slide.bottomStat) {
       const bottomText = `${formatExactNumber(slide.bottomStat.value)} ${slide.bottomStat.unit}`;
       ctx.fillStyle = "#ffffff";
-      ctx.font = `900 94px ${getFontFamily("display")}`;
-      ctx.fillText(bottomText, SIZE / 2, 815, SIZE - 140);
+      ctx.font = `900 92px ${getFontFamily("display")}`;
+      ctx.fillText(bottomText, SIZE / 2, 795, SIZE - 140);
 
       ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.font = `500 36px ${getFontFamily("body")}`;
-      ctx.fillText(slide.bottomStat.label, SIZE / 2, 892, SIZE - 140);
+      ctx.font = `500 35px ${getFontFamily("body")}`;
+      ctx.fillText(slide.bottomStat.label, SIZE / 2, 872, SIZE - 140);
     }
   }
 

@@ -178,7 +178,7 @@ export default function WrappedClient() {
     setSharing(true);
     setPaused(true);
 
-    const shareUrl = "https://www.chuyenbienhoa.com/wrapped";
+    const shareUrl = "https://cbh.onl/wrapped";
     const shareTitle = "CBH Wrapped 2026 - Chuyên Biên Hòa Online";
     const shareText = "Nhìn lại năm 2026 cùng diễn đàn học sinh Chuyên Biên Hòa!";
 
@@ -209,12 +209,12 @@ export default function WrappedClient() {
       }
 
       await navigator.clipboard?.writeText(shareUrl);
-      message.success("Đã sao chép liên kết chuyenbienhoa.com/wrapped!");
+      message.success("Đã sao chép liên kết cbh.onl/wrapped!");
     } catch (err) {
       if (err?.name !== "AbortError") {
         try {
           await navigator.clipboard?.writeText(shareUrl);
-          message.success("Đã sao chép liên kết chuyenbienhoa.com/wrapped!");
+          message.success("Đã sao chép liên kết cbh.onl/wrapped!");
         } catch {
           message.error("Không thể chia sẻ lúc này.");
         }

@@ -20,7 +20,7 @@ export const metadata = enhanceMetadataWithURLs(
           url: getOgImageURL("/page", {
             title: "CBH Wrapped 2026",
             description: DESCRIPTION,
-            label: "CBH WRAPPED 2026 • chuyenbienhoa.com/wrapped",
+            label: "CBH WRAPPED 2026 • cbh.onl/wrapped",
           }),
           ...OG_IMAGE_SIZE,
           alt: TITLE,
@@ -35,7 +35,7 @@ export const metadata = enhanceMetadataWithURLs(
         getOgImageURL("/page", {
           title: "CBH Wrapped 2026",
           description: DESCRIPTION,
-          label: "CBH WRAPPED 2026 • chuyenbienhoa.com/wrapped",
+          label: "CBH WRAPPED 2026 • cbh.onl/wrapped",
         }),
       ],
     },
