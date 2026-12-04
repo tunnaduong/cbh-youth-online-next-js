@@ -11,6 +11,7 @@ import LeftSidebar from "@/components/layout/LeftSidebar";
 import BottomCTA from "@/components/marketing/BottomCTA";
 import { useAuthContext } from "@/contexts/Support";
 import { useState, useEffect } from "react";
+import { isInApp } from "@/utils/appMode";
 
 const RightSidebar = dynamic(() => import("@/components/layout/RightSidebar"), {
   ssr: false,
@@ -38,13 +39,8 @@ function HomeLayoutContent({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const ua = navigator.userAgent;
-    const isAndroidOrIOS =
-      /Android/i.test(ua) || /iPhone|iPad|iPod/i.test(ua);
-    if (
-      isAndroidOrIOS &&
-      !sessionStorage.getItem("home_app_banner_closed")
-    ) {
+    if (isInApp()) return;
+    if (!sessionStorage.getItem("home_app_banner_closed")) {
       setShowAppBanner(true);
     }
   }, []);
