@@ -1,7 +1,10 @@
 import {
+  buildInlineDocumentForUpload,
   buildTopicUrl,
   cbhApiFetch,
   downloadAvatarForUpload,
+  downloadDocumentForUpload,
+  downloadPostImageForUpload,
   getApiBaseUrl,
   stripHtml,
 } from "./client.js";
@@ -589,7 +592,7 @@ export const MCP_TOOLS = [
   {
     name: "cbh_create_post",
     description:
-      "Create and publish a new forum post (topic) on CBH Youth Online. Supports Markdown in `description` (headings, lists, tables, code blocks, `||spoiler||`, `@username` mentions, and `#hashtags`). Requires a verified email account.",
+      "Create and publish a new forum post (topic) on CBH Youth Online. Supports Markdown in `description` (headings, lists, tables, code blocks, `||spoiler||`, `@username` mentions, `#hashtags`), plus optional image attachments (`image_urls`) and document attachments (`document_urls` or inline `documents` in `.pdf`, `.doc`, `.docx`, `.txt`). All external files are downloaded and uploaded into the CBH API CDN. Requires a verified email account.",
     inputSchema: {
       type: "object",
       properties: {
@@ -618,6 +621,71 @@ export const MCP_TOOLS = [
           default: false,
           description: "Whether to publish anonymously (default: false).",
         },
+        image_urls: {
+          type: "array",
+          maxItems: 10,
+          items: { type: "string", format: "uri" },
+          description:
+            "Optional list of public http(s) image URLs (JPG, PNG, WebP, GIF, AVIF, max 10 MB each, max 10 images) to attach to the post.",
+        },
+        document_urls: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            oneOf: [
+              { type: "string", format: "uri" },
+              {
+                type: "object",
+                properties: {
+                  url: { type: "string", format: "uri" },
+                  filename: {
+                    type: "string",
+                    description: "Optional filename with extension (.pdf, .doc, .docx, .txt).",
+                  },
+                },
+                required: ["url"],
+                additionalProperties: false,
+              },
+            ],
+          },
+          description:
+            "Optional list of public http(s) document URLs (.pdf, .doc, .docx, .txt, max 25 MB each, max 5 files) to attach to the post.",
+        },
+        documents: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            properties: {
+              filename: {
+                type: "string",
+                description: "Filename ending in .pdf, .doc, .docx, or .txt.",
+              },
+              content: {
+                type: "string",
+                description: "File contents (plain UTF-8 text for .txt, or base64 for binary files).",
+              },
+              encoding: {
+                type: "string",
+                enum: ["utf8", "base64"],
+                default: "utf8",
+                description: "Encoding of `content`: `utf8` (default) or `base64`.",
+              },
+            },
+            required: ["filename", "content"],
+            additionalProperties: false,
+          },
+          description:
+            "Optional inline document attachments generated directly by the LLM (e.g. .txt notes in utf8, or .pdf/.docx in base64).",
+        },
+        cdn_image_id: {
+          type: "string",
+          description: "Optional comma-separated pre-uploaded CDN image IDs.",
+        },
+        cdn_document_id: {
+          type: "string",
+          description: "Optional comma-separated pre-uploaded CDN document IDs.",
+        },
         auth_token: AUTH_TOKEN_PARAM,
       },
       required: ["title", "description"],
@@ -638,22 +706,72 @@ export const MCP_TOOLS = [
       if (title.length > 255) throw new Error("`title` must be at most 255 characters.");
       if (!description) throw new Error("`description` is required.");
 
-      const payload = {
-        title,
-        description,
-        visibility: 0,
-        privacy: args?.privacy || "public",
-        anonymous: Boolean(args?.anonymous),
-      };
+      const imageUrls = Array.isArray(args?.image_urls) ? args.image_urls.filter(Boolean) : [];
+      const docUrls = Array.isArray(args?.document_urls) ? args.document_urls.filter(Boolean) : [];
+      const inlineDocs = Array.isArray(args?.documents) ? args.documents.filter(Boolean) : [];
 
-      if (args?.subforum_id !== undefined && args?.subforum_id !== null) {
-        payload.subforum_id = requirePositiveInt(args.subforum_id, "subforum_id");
+      if (imageUrls.length > 10) {
+        throw new Error("At most 10 images can be attached per post.");
+      }
+      if (docUrls.length + inlineDocs.length > 5) {
+        throw new Error("At most 5 document files can be attached per post.");
+      }
+
+      const subforumId =
+        args?.subforum_id !== undefined && args?.subforum_id !== null
+          ? requirePositiveInt(args.subforum_id, "subforum_id")
+          : null;
+
+      const hasFiles = imageUrls.length > 0 || docUrls.length > 0 || inlineDocs.length > 0;
+      let body;
+
+      if (hasFiles) {
+        const [downloadedImages, downloadedDocs] = await Promise.all([
+          Promise.all(imageUrls.map((u, idx) => downloadPostImageForUpload(u, idx))),
+          Promise.all(docUrls.map((d, idx) => downloadDocumentForUpload(d, idx))),
+        ]);
+        const builtInlineDocs = inlineDocs.map((d, idx) => buildInlineDocumentForUpload(d, idx));
+        const allDocs = [...downloadedDocs, ...builtInlineDocs];
+
+        const form = new FormData();
+        form.append("title", title);
+        form.append("description", description);
+        form.append("visibility", "0");
+        form.append("privacy", args?.privacy || "public");
+        form.append("anonymous", args?.anonymous ? "1" : "0");
+        if (subforumId !== null) {
+          form.append("subforum_id", String(subforumId));
+        }
+        for (const img of downloadedImages) {
+          form.append("image_files[]", img.blob, img.filename);
+        }
+        for (const doc of allDocs) {
+          form.append("document_files[]", doc.blob, doc.filename);
+        }
+        if (args?.cdn_image_id && downloadedImages.length === 0) {
+          form.append("cdn_image_id", String(args.cdn_image_id));
+        }
+        if (args?.cdn_document_id && allDocs.length === 0) {
+          form.append("cdn_document_id", String(args.cdn_document_id));
+        }
+        body = form;
+      } else {
+        body = {
+          title,
+          description,
+          visibility: 0,
+          privacy: args?.privacy || "public",
+          anonymous: Boolean(args?.anonymous),
+        };
+        if (subforumId !== null) body.subforum_id = subforumId;
+        if (args?.cdn_image_id) body.cdn_image_id = String(args.cdn_image_id);
+        if (args?.cdn_document_id) body.cdn_document_id = String(args.cdn_document_id);
       }
 
       const data = await cbhApiFetch("/topics", {
         method: "POST",
         token,
-        body: payload,
+        body,
       });
 
       const topic = data?.topic || data;
@@ -662,6 +780,8 @@ export const MCP_TOOLS = [
         id: topic?.id ?? null,
         title: topic?.title ?? title,
         url: buildTopicUrl(topic),
+        image_urls: topic?.image_urls || [],
+        document_urls: topic?.document_urls || [],
         moderation: data?.moderation ?? topic?.moderation ?? null,
         message: data?.message || "Đăng bài viết thành công.",
       };

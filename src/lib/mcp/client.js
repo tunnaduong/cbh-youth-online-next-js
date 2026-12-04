@@ -5,7 +5,9 @@ const DEFAULT_API_URL = "https://api.chuyenbienhoa.com";
 const DEFAULT_WEB_URL = "https://chuyenbienhoa.com";
 const REQUEST_TIMEOUT_MS = 25_000;
 const AVATAR_FETCH_TIMEOUT_MS = 12_000;
+const MEDIA_FETCH_TIMEOUT_MS = 20_000;
 const MAX_AVATAR_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024; // 25 MB
 const MAX_AVATAR_REDIRECTS = 4;
 
 export function getApiBaseUrl() {
@@ -357,4 +359,236 @@ export async function downloadAvatarForUpload(avatarUrl) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+const IMAGE_MIME_TO_EXT = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/bmp": "bmp",
+};
+
+const DOC_ALLOWED_EXTS = new Set(["pdf", "doc", "docx", "txt"]);
+
+const DOC_MIME_TO_EXT = {
+  "application/pdf": "pdf",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "text/plain": "txt",
+};
+
+const DOC_EXT_TO_MIME = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+};
+
+async function fetchPublicExternalResource(rawUrl, { fieldName, accept, maxBytes, timeoutMs }) {
+  let url;
+  try {
+    url = parseAvatarUrl(rawUrl);
+  } catch (err) {
+    throw new Error(String(err.message || err).replace(/`avatar_url`/g, `\`${fieldName}\``));
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response;
+  try {
+    for (let hop = 0; hop <= MAX_AVATAR_REDIRECTS; hop++) {
+      await assertPublicAvatarHost(url.hostname);
+      response = await fetch(url.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        cache: "no-store",
+        headers: {
+          Accept: accept,
+          "User-Agent": "CBH-Forum-MCP/1.0 (+https://chuyenbienhoa.com)",
+        },
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        response.body?.cancel().catch(() => {});
+        if (!location) {
+          throw new Error(`\`${fieldName}\` returned an empty redirect.`);
+        }
+        url = parseAvatarUrl(new URL(location, url).toString());
+        if (hop === MAX_AVATAR_REDIRECTS) {
+          throw new Error(`\`${fieldName}\` had too many redirects.`);
+        }
+        continue;
+      }
+      break;
+    }
+
+    if (!response || !response.ok) {
+      throw new Error(
+        `Failed to download from \`${fieldName}\` (HTTP ${response?.status || "error"}).`
+      );
+    }
+
+    const buffer = await readResponseBytesLimited(response, maxBytes);
+    if (!buffer.length) {
+      throw new Error(`Downloaded file from \`${fieldName}\` is empty.`);
+    }
+
+    return {
+      buffer,
+      contentType: (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase(),
+      finalUrl: url,
+    };
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error(`Timed out downloading from \`${fieldName}\`.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sanitizeFilename(name, fallbackBase, ext) {
+  const cleaned = String(name || "")
+    .replace(/[/\\?%*:|"<>]/g, "_")
+    .trim();
+  const base = cleaned ? cleaned.replace(/\.[^.]+$/, "") : fallbackBase;
+  const safeBase = (base || fallbackBase).slice(0, 100);
+  return `${safeBase}.${ext}`;
+}
+
+function extractExtFromPath(pathname) {
+  const seg = (pathname || "").split("/").pop() || "";
+  const dot = seg.lastIndexOf(".");
+  if (dot <= 0) return "";
+  return seg.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * Download an external image URL for a forum post (preserves original aspect ratio,
+ * SSRF-protected, max 10 MB). Converts unsupported web formats (e.g. AVIF) to JPEG.
+ */
+export async function downloadPostImageForUpload(imageUrl, index = 0) {
+  const { buffer, contentType, finalUrl } = await fetchPublicExternalResource(imageUrl, {
+    fieldName: `image_urls[${index}]`,
+    accept: "image/avif,image/webp,image/png,image/jpeg,image/gif,image/*,*/*;q=0.5",
+    maxBytes: MAX_AVATAR_BYTES,
+    timeoutMs: MEDIA_FETCH_TIMEOUT_MS,
+  });
+
+  if (contentType && !contentType.startsWith("image/") && !contentType.includes("octet-stream")) {
+    throw new Error(
+      `\`image_urls[${index}]\` did not return an image (Content-Type: ${contentType}).`
+    );
+  }
+
+  const directExt = IMAGE_MIME_TO_EXT[contentType];
+  if (directExt) {
+    const filename = sanitizeFilename(
+      decodeURIComponent(finalUrl.pathname.split("/").pop() || ""),
+      `image_${index + 1}`,
+      directExt
+    );
+    return {
+      blob: new Blob([buffer], { type: contentType }),
+      filename,
+    };
+  }
+
+  // Convert AVIF / HEIC / SVG / octet-stream images to JPEG via sharp
+  try {
+    const sharpModule = await import("sharp");
+    const sharp = sharpModule.default || sharpModule;
+    const jpegBuffer = await sharp(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
+    return {
+      blob: new Blob([jpegBuffer], { type: "image/jpeg" }),
+      filename: `image_${index + 1}.jpg`,
+    };
+  } catch {
+    throw new Error(
+      `Could not decode image at \`image_urls[${index}]\`. Provide a direct JPG, PNG, WebP, or GIF URL.`
+    );
+  }
+}
+
+/**
+ * Download a public document URL (PDF, DOC, DOCX, TXT, max 25 MB) with SSRF protection.
+ */
+export async function downloadDocumentForUpload(item, index = 0) {
+  const rawUrl = typeof item === "string" ? item : item?.url;
+  const customFilename = typeof item === "object" && item?.filename ? String(item.filename) : "";
+
+  const { buffer, contentType, finalUrl } = await fetchPublicExternalResource(rawUrl, {
+    fieldName: `document_urls[${index}]`,
+    accept:
+      "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,*/*;q=0.5",
+    maxBytes: MAX_DOCUMENT_BYTES,
+    timeoutMs: MEDIA_FETCH_TIMEOUT_MS,
+  });
+
+  const extFromCustom = extractExtFromPath(customFilename);
+  const extFromUrl = extractExtFromPath(decodeURIComponent(finalUrl.pathname || ""));
+  const extFromMime = DOC_MIME_TO_EXT[contentType] || "";
+  const ext = [extFromCustom, extFromUrl, extFromMime].find((e) => DOC_ALLOWED_EXTS.has(e));
+
+  if (!ext) {
+    throw new Error(
+      `\`document_urls[${index}]\` must be a supported document type (pdf, doc, docx, txt). Got Content-Type: ${contentType || "unknown"}.`
+    );
+  }
+
+  const mime = DOC_EXT_TO_MIME[ext];
+  const filename = sanitizeFilename(
+    customFilename || decodeURIComponent(finalUrl.pathname.split("/").pop() || ""),
+    `document_${index + 1}`,
+    ext
+  );
+
+  return {
+    blob: new Blob([buffer], { type: mime }),
+    filename,
+  };
+}
+
+/**
+ * Build a document attachment from inline utf8 text or base64 content (pdf, doc, docx, txt).
+ */
+export function buildInlineDocumentForUpload(item, index = 0) {
+  const rawFilename = String(item?.filename || "").trim();
+  const content = typeof item?.content === "string" ? item.content : "";
+  const encoding = item?.encoding === "base64" ? "base64" : "utf8";
+
+  if (!rawFilename) {
+    throw new Error(`\`documents[${index}].filename\` is required.`);
+  }
+  if (!content) {
+    throw new Error(`\`documents[${index}].content\` is required.`);
+  }
+
+  const ext = extractExtFromPath(rawFilename);
+  if (!DOC_ALLOWED_EXTS.has(ext)) {
+    throw new Error(
+      `\`documents[${index}].filename\` must end with .pdf, .doc, .docx, or .txt.`
+    );
+  }
+
+  const buffer = Buffer.from(content, encoding);
+  if (buffer.byteLength === 0) {
+    throw new Error(`\`documents[${index}]\` decoded to an empty file.`);
+  }
+  if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
+    throw new Error(`\`documents[${index}]\` exceeds the 25 MB limit.`);
+  }
+
+  const mime = DOC_EXT_TO_MIME[ext];
+  const filename = sanitizeFilename(rawFilename, `document_${index + 1}`, ext);
+  return {
+    blob: new Blob([buffer], { type: mime }),
+    filename,
+  };
 }
