@@ -19,7 +19,24 @@ const cache = {};
 async function readAsset(...segments) {
   const key = segments.join("/");
   if (!cache[key]) {
-    cache[key] = readFile(path.join(process.cwd(), ...segments));
+    cache[key] = (async () => {
+      try {
+        return await readFile(path.join(process.cwd(), ...segments));
+      } catch {
+        // Cloudflare Workers has no runtime filesystem; read from the ASSETS binding.
+        const assetPath = key
+          .replace(/^public\//, "")
+          .replace(/^src\/assets\/fonts\//, "og-fonts/");
+        const { env } = await import(/* webpackIgnore: true */ "cloudflare:workers");
+        const res = await env.ASSETS.fetch(
+          new Request(`https://assets.local/${assetPath}`)
+        );
+        if (!res.ok) {
+          throw new Error(`Failed to load OG asset: ${assetPath} (${res.status})`);
+        }
+        return Buffer.from(await res.arrayBuffer());
+      }
+    })();
   }
   return cache[key];
 }
