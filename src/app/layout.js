@@ -64,6 +64,9 @@ const THEME_INIT_SCRIPT = `
     if (localStorage.getItem("cbh_fb_group_banner_dismissed") === "1") {
       document.documentElement.classList.add("fb-banner-dismissed");
     }
+    if (localStorage.getItem("cbh_wrapped_2026_banner_dismissed") === "1") {
+      document.documentElement.classList.add("wrapped-banner-dismissed");
+    }
   } catch (e) {}
 })();
 `;

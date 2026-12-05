@@ -540,6 +540,10 @@ input[type="radio"] {
   display: none;
 }
 
+.wrapped-banner-dismissed .wrapped-home-banner {
+  display: none;
+}
+
 .footer-bg:is(.dark *) {
   background-image: url("/images/footer_dark.jpg") !important;
 }

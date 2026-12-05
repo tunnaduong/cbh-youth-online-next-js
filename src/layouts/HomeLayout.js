@@ -40,7 +40,13 @@ function HomeLayoutContent({
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (isInApp()) return;
-    if (!sessionStorage.getItem("home_app_banner_closed")) {
+    const ua = navigator.userAgent;
+    const isAndroidOrIOS =
+      /Android/i.test(ua) || /iPhone|iPad|iPod/i.test(ua);
+    if (
+      isAndroidOrIOS &&
+      !sessionStorage.getItem("home_app_banner_closed")
+    ) {
       setShowAppBanner(true);
     }
   }, []);

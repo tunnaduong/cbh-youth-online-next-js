@@ -22,6 +22,7 @@ import ForumStatsCard from "./ForumStatsCard";
 import CategoryGrid from "./CategoryGrid";
 import CommunityBanner from "./CommunityBanner";
 import FacebookGroupBanner from "./FacebookGroupBanner";
+import WrappedBanner from "./WrappedBanner";
 import { HomeCard, SectionHeader } from "./HomeCard";
 import { pickFeaturedPosts } from "./homeUtils";
 
@@ -108,7 +109,8 @@ export default function HomeClient({
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] space-y-4 px-3 pb-8 pt-4 sm:space-y-5 sm:px-4 xl:pl-1 xl:pr-6 xl:pt-6">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-3 pb-8 pt-4 sm:gap-5 sm:px-4 xl:pl-1 xl:pr-6 xl:pt-6">
+      <WrappedBanner />
       <FacebookGroupBanner />
 
       <HomeHero
