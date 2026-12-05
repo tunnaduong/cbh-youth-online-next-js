@@ -10,6 +10,12 @@ const nextConfig = {
     // Sent to the API with each request so "logged-in devices" can show
     // which web version a browser last used.
     NEXT_PUBLIC_APP_VERSION: version,
+    // Cloudflare Turnstile public sitekey for the "CYO" widget so vinext /
+    // Cloudflare Workers builds don't silently disable Turnstile when
+    // .env / .env.local omit NEXT_PUBLIC_TURNSTILE_SITE_KEY. Setting
+    // NEXT_PUBLIC_TURNSTILE_SITE_KEY="" explicitly still turns it off.
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY:
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "0x4AAAAAAFOT3XX1ItDa2qD9",
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "antd", "react-icons"],
