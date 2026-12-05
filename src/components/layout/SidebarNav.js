@@ -25,12 +25,15 @@ import { FaDiscord } from "react-icons/fa";
 import { useAuthContext } from "@/contexts/Support";
 import { useTheme } from "@/contexts/themeContext";
 import { isStaffRole } from "@/utils/roles";
+import { getWrappedYear, isWrappedSeason } from "@/utils/wrappedSeason";
 
 // Main site navigation, shared by the desktop left sidebar and the mobile menu drawer.
 export const MAIN_NAV_ITEMS = [
   { key: "forum", href: "/", label: "Trang chủ", Icon: House },
   { key: "feed", href: "/feed", label: "Bảng tin", Icon: Rss },
-  { key: "wrapped", href: "/wrapped", label: "Wrapped 2026", Icon: Sparkles, badge: "Mới" },
+  ...(isWrappedSeason()
+    ? [{ key: "wrapped", href: "/wrapped", label: `Wrapped ${getWrappedYear()}`, Icon: Sparkles, badge: "Mới" }]
+    : []),
   { key: "confession", href: "/confession", label: "Confession", Icon: Mail, badge: "Mới" },
   { key: "explore", href: "/explore", label: "Khám phá", Icon: Compass },
   { key: "study", href: "/explore/study-materials", label: "Chợ tài liệu", Icon: BookOpen },

@@ -270,13 +270,13 @@ export async function renderWrappedSlideToBlob(slide) {
   if (slide.theme === "intro") {
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.font = `600 24px ${getFontFamily("body")}`;
-    ctx.fillText(slide.eyebrow || "CBH WRAPPED 2026", SIZE / 2, 160);
+    ctx.fillText(slide.eyebrow || `CBH WRAPPED ${slide.year || ""}`, SIZE / 2, 160);
 
     await drawCircularAvatar(ctx, { ...slide, logoImg }, SIZE / 2, 325, 108);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = `900 132px ${getFontFamily("display")}`;
-    ctx.fillText(slide.yearText || "2026", SIZE / 2, 540);
+    ctx.fillText(slide.yearText || String(slide.year || ""), SIZE / 2, 540);
 
     ctx.font = `700 46px ${getFontFamily("body")}`;
     ctx.fillText(slide.headline || "CBH Youth Online", SIZE / 2, 650, SIZE - 140);
@@ -438,7 +438,7 @@ export async function renderWrappedSlideToBlob(slide) {
       ctx.fillStyle = "rgba(255,255,255,0.88)";
       ctx.font = `500 25px ${getFontFamily("body")}`;
       ctx.fillText(
-        `Cạ cứng chat 2026: ${slide.partner.profile_name} (${formatExactNumber(
+        `Cạ cứng chat ${slide.year || ""}: ${slide.partner.profile_name} (${formatExactNumber(
           slide.partner.messages_count
         )} tin)`,
         SIZE / 2,

@@ -21,6 +21,7 @@ import {
 import { getWrappedStats } from "@/app/Api";
 import { useAuthContext } from "@/contexts/Support";
 import { isInApp } from "@/utils/appMode";
+import { getWrappedYear, isWrappedSeason } from "@/utils/wrappedSeason";
 import WrappedCard from "./WrappedCard";
 import { buildWrappedSlides, SLIDE_AMBIENT_COLORS } from "./wrappedUtils";
 import { renderWrappedSlideToBlob } from "./renderWrappedCanvas";
@@ -39,19 +40,36 @@ export default function WrappedClient() {
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [inApp, setInApp] = useState(false);
+  const [requestedYear, setRequestedYear] = useState(null);
+  const [seasonReady, setSeasonReady] = useState(false);
 
   const touchStartX = useRef(null);
   const hasAutoPickedMode = useRef(false);
 
   useEffect(() => {
     setInApp(isInApp());
+    try {
+      const y = Number(new URLSearchParams(window.location.search).get("year"));
+      if (Number.isFinite(y) && y >= 2024) {
+        setRequestedYear(y);
+      }
+    } catch {}
+    setSeasonReady(true);
   }, []);
 
+  const wrappedYear = requestedYear || getWrappedYear();
+  const isAvailable = isWrappedSeason() || Boolean(requestedYear);
+
   const fetchWrapped = useCallback(async () => {
+    if (!seasonReady) return;
+    if (!isAvailable) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const res = await getWrappedStats(2026);
+      const res = await getWrappedStats(wrappedYear);
       const payload = res?.data;
       setData(payload);
 
@@ -66,11 +84,11 @@ export default function WrappedClient() {
       }
     } catch (err) {
       console.error("Failed to fetch wrapped stats:", err);
-      setError("Không thể tải dữ liệu CBH Wrapped 2026. Vui lòng thử lại.");
+      setError(`Không thể tải dữ liệu CBH Wrapped ${wrappedYear}. Vui lòng thử lại.`);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [seasonReady, isAvailable, wrappedYear]);
 
   useEffect(() => {
     fetchWrapped();
@@ -159,12 +177,12 @@ export default function WrappedClient() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cbh-wrapped-2026-${mode}-${idx + 1}.png`;
+      a.download = `cbh-wrapped-${wrappedYear}-${mode}-${idx + 1}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      message.success("Đã tải ảnh thẻ CBH Wrapped 2026!");
+      message.success(`Đã tải ảnh thẻ CBH Wrapped ${wrappedYear}!`);
     } catch (err) {
       console.error("Failed to download wrapped slide:", err);
       message.error("Có lỗi khi xuất ảnh PNG.");
@@ -179,13 +197,13 @@ export default function WrappedClient() {
     setPaused(true);
 
     const shareUrl = "https://cbh.onl/wrapped";
-    const shareTitle = "CBH Wrapped 2026 - Chuyên Biên Hòa Online";
-    const shareText = "Nhìn lại năm 2026 cùng diễn đàn học sinh Chuyên Biên Hòa!";
+    const shareTitle = `CBH Wrapped ${wrappedYear} - Chuyên Biên Hòa Online`;
+    const shareText = `Nhìn lại năm ${wrappedYear} cùng diễn đàn học sinh Chuyên Biên Hòa!`;
 
     try {
       const blob = await renderWrappedSlideToBlob(activeSlide);
       if (blob && typeof navigator !== "undefined" && typeof File !== "undefined") {
-        const file = new File([blob], `cbh-wrapped-2026-${mode}-${slideIndex + 1}.png`, {
+        const file = new File([blob], `cbh-wrapped-${wrappedYear}-${mode}-${slideIndex + 1}.png`, {
           type: "image/png",
         });
 
@@ -289,7 +307,27 @@ export default function WrappedClient() {
 
       {/* Center Stage */}
       <main className="relative z-20 my-5 flex w-full max-w-[1040px] flex-1 flex-col items-center justify-center">
-        {loading ? (
+        {seasonReady && !isAvailable ? (
+          <div className="w-full max-w-[520px] rounded-[24px] border border-white/15 bg-white/5 p-8 text-center backdrop-blur-md">
+            <Sparkles className="mx-auto mb-3 h-10 w-10 text-emerald-400" />
+            <h1
+              style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
+              className="text-xl font-black text-white"
+            >
+              CBH Wrapped
+            </h1>
+            <p className="mt-2 text-sm text-white/75">
+              CBH Wrapped sẽ mở lại vào tháng 12 hằng năm.
+            </p>
+            <Link
+              href="/"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-neutral-950 transition hover:bg-white/90"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Về trang chủ</span>
+            </Link>
+          </div>
+        ) : loading ? (
           <div className="w-full max-w-[540px]">
             <div className="aspect-square w-full animate-pulse rounded-[24px] border border-white/10 bg-white/5 p-8">
               <div className="flex h-full flex-col items-center justify-center gap-5">
@@ -306,7 +344,7 @@ export default function WrappedClient() {
               style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
               className="text-xl font-black text-white"
             >
-              CBH Wrapped 2026
+              CBH Wrapped {wrappedYear}
             </h1>
             <p className="mt-2 text-sm text-white/75">{error}</p>
             <button
@@ -328,11 +366,11 @@ export default function WrappedClient() {
                 style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
                 className="text-2xl font-black tracking-tight text-white sm:text-3xl"
               >
-                Wrapped 2026 của riêng bạn
+                Wrapped {wrappedYear} của riêng bạn
               </h1>
               <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/75 sm:text-base">
                 Đăng nhập tài khoản Chuyên Biên Hòa Online để xem số tin nhắn đã gửi, lượt tương
-                tác, bài viết nhiều view nhất và danh hiệu 2026 của bạn.
+                tác, bài viết nhiều view nhất và danh hiệu {wrappedYear} của bạn.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -363,7 +401,7 @@ export default function WrappedClient() {
                 style={{ fontFamily: "var(--font-unbounded), sans-serif" }}
                 className="text-base font-extrabold text-white sm:text-lg"
               >
-                Tất cả {slides.length} thẻ Wrapped 2026
+                Tất cả {slides.length} thẻ Wrapped {wrappedYear}
               </h2>
               <button
                 type="button"
@@ -414,7 +452,7 @@ export default function WrappedClient() {
           <div className="flex w-full max-w-[540px] flex-col items-center">
             {mode === "personal" && data?.personal && !data.personal.has_activity && (
               <div className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-300/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100 backdrop-blur-md">
-                <span>Bạn chưa có nhiều hoạt động trong năm 2026.</span>
+                <span>Bạn chưa có nhiều hoạt động trong năm {wrappedYear}.</span>
                 <button
                   type="button"
                   onClick={() => handleModeChange("community")}

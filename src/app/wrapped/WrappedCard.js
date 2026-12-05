@@ -465,7 +465,7 @@ export default function WrappedCard({
                   ))}
                   {!compact && (
                     <p className="mt-1 max-w-[88%] text-[11px] text-white/75 sm:text-xs">
-                      Bạn chưa đăng bài viết công khai nào trong năm 2026 — thử viết một bài chia sẻ
+                      Bạn chưa đăng bài viết công khai nào trong năm {slide.year || ""} — thử viết một bài chia sẻ
                       nhé!
                     </p>
                   )}
@@ -535,7 +535,7 @@ export default function WrappedCard({
                 <div className="mt-2.5 inline-flex max-w-[96%] items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-[11px] text-white/90 backdrop-blur-sm sm:mt-3.5 sm:px-3.5 sm:py-1.5 sm:text-xs">
                   <Eye className="hidden" />
                   <span className="truncate text-white/75">
-                    Cạ cứng chat 2026:{" "}
+                    Cạ cứng chat {slide.year || ""}:{" "}
                     <strong className="font-semibold text-white">
                       {slide.partner.profile_name}
                     </strong>{" "}

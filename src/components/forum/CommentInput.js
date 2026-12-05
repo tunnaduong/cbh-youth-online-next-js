@@ -68,7 +68,7 @@ export function CommentInput({
         setComment("");
       } else if (divRef.current) {
         divRef.current.innerHTML = "";
-        applyHighlights(divRef.current, "");
+        applyHighlights(divRef.current, "", true, true);
       }
       setIsAnonymous(false);
       setIsPreviewMode(false);
@@ -218,7 +218,7 @@ export function CommentInput({
     const el = divRef.current;
     if (!el) return;
     el.innerHTML = buildHtml(comment);
-    applyHighlights(el, comment);
+    applyHighlights(el, comment, true, true);
   }, [comment]);
 
   return (
@@ -281,7 +281,7 @@ export function CommentInput({
                     // synthesized raw backspace+retype outside any
                     // composition event) are all left completely
                     // undisturbed - there is no rebuild left to race with.
-                    applyHighlights(el, text);
+                    applyHighlights(el, text, true, true);
                   }}
                   onCompositionStart={() => {
                     isComposingRef.current = true;
@@ -294,7 +294,7 @@ export function CommentInput({
                     setComment(text);
                     handleMentionChange(text, offset);
                     handleSlashChange(text);
-                    applyHighlights(el, text);
+                    applyHighlights(el, text, true, true);
                   }}
                   onFocus={() => setIsFocused(true)}
                   onKeyDown={handleKeyDown}

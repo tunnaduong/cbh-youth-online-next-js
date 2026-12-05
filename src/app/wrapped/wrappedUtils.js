@@ -1,5 +1,7 @@
+import { getWrappedYear } from "@/utils/wrappedSeason";
+
 /**
- * Formatting and slide-building helpers for CBH Wrapped 2026.
+ * Formatting and slide-building helpers for CBH Wrapped.
  * Note: Avoid regex lookbehinds here for Safari 15 compatibility.
  */
 
@@ -40,8 +42,8 @@ export function formatHourLabel(hour) {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
-export function formatMonthLabel(month) {
-  if (!month) return "2026";
+export function formatMonthLabel(month, year = getWrappedYear()) {
+  if (!month) return String(year);
   return `Tháng ${month}`;
 }
 
@@ -69,7 +71,7 @@ export const SLIDE_AMBIENT_COLORS = {
 export function buildWrappedSlides(data, mode) {
   if (!data) return [];
 
-  const year = data.year || 2026;
+  const year = data.year || getWrappedYear();
   const countdown = data.exam_countdown || {
     days_remaining: 189,
     label: `Đến kì thi THPTQG ${year + 1}`,
@@ -158,7 +160,7 @@ export function buildWrappedSlides(data, mode) {
           },
           {
             value: p.points_earned || 0,
-            label: "Điểm tích luỹ 2026",
+            label: `Điểm tích luỹ ${year}`,
           },
           {
             value: p.stories_count || 0,
@@ -169,11 +171,12 @@ export function buildWrappedSlides(data, mode) {
       {
         id: "rhythm",
         theme: "rhythm",
-        eyebrow: "DANH HIỆU & NHỊP SỐNG 2026",
+        year,
+        eyebrow: `DANH HIỆU & NHỊP SỐNG ${year}`,
         persona: p.persona || {
           title: "Thành viên Chuyên Biên Hòa",
-          subtitle: "Một năm 2026 đáng nhớ trên diễn đàn học sinh CBH.",
-          tag: "CBH 2026",
+          subtitle: `Một năm ${year} đáng nhớ trên diễn đàn học sinh CBH.`,
+          tag: `CBH ${year}`,
         },
         highlights: [
           {
@@ -243,7 +246,8 @@ export function buildWrappedSlides(data, mode) {
     {
       id: "messages",
       theme: "messages",
-      eyebrow: "NHỊP ĐẬP TRÒ CHUYỆN 2026",
+      year,
+      eyebrow: `NHỊP ĐẬP TRÒ CHUYỆN ${year}`,
       stats: [
         {
           value: c.total_messages || 0,
@@ -287,7 +291,8 @@ export function buildWrappedSlides(data, mode) {
     {
       id: "top-post",
       theme: "top-post",
-      eyebrow: "BÀI VIẾT NHIỀU VIEW NHẤT 2026",
+      year,
+      eyebrow: `BÀI VIẾT NHIỀU VIEW NHẤT ${year}`,
       post: c.top_post || null,
       engagedPost: c.top_engaged_post || null,
       totalPostViews: c.total_views || 0,
@@ -311,7 +316,8 @@ export function buildWrappedSlides(data, mode) {
     {
       id: "rhythm",
       theme: "rhythm",
-      eyebrow: "DẤU ẤN CỘNG ĐỒNG 2026",
+      year,
+      eyebrow: `DẤU ẤN CỘNG ĐỒNG ${year}`,
       isCommunity: true,
       persona: {
         title: c.top_subforum ? c.top_subforum.name : "Ngôi nhà chung CBH",
@@ -325,7 +331,7 @@ export function buildWrappedSlides(data, mode) {
       highlights: [
         {
           label: "Tháng bùng nổ nhất",
-          valueText: c.busiest_month ? formatMonthLabel(c.busiest_month.month) : "2026",
+          valueText: c.busiest_month ? formatMonthLabel(c.busiest_month.month, year) : String(year),
         },
         {
           label: "Kỉ lục cùng online",
@@ -336,7 +342,7 @@ export function buildWrappedSlides(data, mode) {
           valueText: `+${formatExactNumber(c.new_members || 0)}`,
         },
         {
-          label: "Bài viết năm 2026",
+          label: `Bài viết năm ${year}`,
           valueText: formatExactNumber(c.total_posts || 0),
         },
       ],

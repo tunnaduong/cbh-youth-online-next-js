@@ -1,5 +1,6 @@
 import * as Api from "../services/api/ApiByAxios";
 import axiosInstance from "../services/api/AxiosCustom";
+import { getWrappedYear } from "@/utils/wrappedSeason";
 
 // Authentication
 export const loginRequest = (params) => {
@@ -1167,7 +1168,7 @@ export const adminMarkConfessionPosted = (id, params = {}) =>
 export const adminDeleteConfession = (id) =>
   Api.deleteRequest(`/v1.0/admin/confessions/${id}`);
 
-// CBH Wrapped 2026
-export const getWrappedStats = (year = 2026) => {
+// CBH Wrapped annual stats
+export const getWrappedStats = (year = getWrappedYear()) => {
   return Api.getRequest("/v1.0/wrapped", { year });
 };

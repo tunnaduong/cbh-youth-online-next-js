@@ -4,31 +4,33 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles, X } from "lucide-react";
 import { HomeCard } from "./HomeCard";
-
-const DISMISS_KEY = "cbh_wrapped_2026_banner_dismissed";
+import { getWrappedYear, isWrappedSeason } from "@/utils/wrappedSeason";
 
 export default function WrappedBanner() {
+  const seasonActive = isWrappedSeason();
+  const year = getWrappedYear();
+  const dismissKey = `cbh_wrapped_${year}_banner_dismissed`;
   const [dismissed, setDismissed] = useState(false);
   const reactId = useId();
   const filterId = `wrapped-home-grain-${reactId.replace(/:/g, "")}`;
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(DISMISS_KEY) === "1") {
+      if (localStorage.getItem(dismissKey) === "1") {
         setDismissed(true);
       }
     } catch {}
-  }, []);
+  }, [dismissKey]);
 
   const dismiss = () => {
     setDismissed(true);
     try {
-      localStorage.setItem(DISMISS_KEY, "1");
+      localStorage.setItem(dismissKey, "1");
       document.documentElement.classList.add("wrapped-banner-dismissed");
     } catch {}
   };
 
-  if (dismissed) return null;
+  if (!seasonActive || dismissed) return null;
 
   return (
     <HomeCard className="wrapped-home-banner hidden md:block p-2 sm:p-2.5">
@@ -84,10 +86,10 @@ export default function WrappedBanner() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200 backdrop-blur-sm">
                   <Sparkles className="h-3 w-3 shrink-0" />
-                  <span>CBH WRAPPED 2026</span>
+                  <span>CBH WRAPPED {year}</span>
                 </span>
                 <span className="truncate text-sm font-bold tracking-tight text-white sm:text-[15px]">
-                  Nhìn lại năm 2026 cùng Chuyên Biên Hòa
+                  Nhìn lại năm {year} cùng Chuyên Biên Hòa
                 </span>
               </div>
               <p className="mt-0.5 truncate text-xs text-white/75 sm:text-[13px]">
