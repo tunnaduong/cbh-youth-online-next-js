@@ -418,7 +418,7 @@ export default function Comment({
                         Array.isArray(comment.mentions)
                           ? new Set(comment.mentions.map((m) => m.username.toLowerCase()))
                           : null,
-                        { allowBroadcastMention: true }
+                        { allowBroadcastMention: true, enableAiCommands: true }
                       )) }}
                     />
                   )}

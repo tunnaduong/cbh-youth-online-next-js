@@ -1134,6 +1134,13 @@ body.has-email-verification-alert [class*="mt-\\[4\\.3rem\\]"] {
 .dark .mention-tag {
   color: #6bcf60;
 }
+.ai-command-tag {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.dark .ai-command-tag {
+  color: #93c5fd;
+}
 
 /* Custom quiz creator - TipTap editor */
 .quiz-editor-content .ProseMirror {
