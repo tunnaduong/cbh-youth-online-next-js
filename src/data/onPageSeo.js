@@ -6,7 +6,7 @@ function faqBlock(items) {
   const body = items
     .map(
       ([q, a]) =>
-        `<h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mt-4 mb-2">${q}</h3><p class="text-gray-700 dark:text-gray-300 mb-2">${a}</p>`
+        `<h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mt-4 mb-2">${q}</h3><p class="text-gray-700 dark:text-gray-300 mb-2">${a}</p>`,
     )
     .join("");
   return `<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-3 mt-8">Câu hỏi thường gặp</h2>${body}`;
@@ -30,7 +30,7 @@ ${faqBlock([
   ],
   [
     "Tôi có thể tìm tài liệu ôn thi ở đâu?",
-    "Vào mục Góc học tập, Chợ tài liệu (/explore/study-materials) hoặc các chuyên mục con như THCS, THPT, Ebook – Giáo trình.",
+    "Vào mục Góc học tập, Chợ tài liệu hoặc các chuyên mục con như THCS, THPT, Ebook – Giáo trình.",
   ],
   [
     "Tham gia diễn đàn có mất phí không?",
@@ -195,7 +195,7 @@ ${faqBlock([
   ],
   [
     "Làm sao tìm đề môn Văn nhanh nhất?",
-    "Dùng tìm kiếm với từ khóa \"đề Văn THPT\" hoặc lọc bài trong chuyên mục này.",
+    'Dùng tìm kiếm với từ khóa "đề Văn THPT" hoặc lọc bài trong chuyên mục này.',
   ],
 ])}
 `,
