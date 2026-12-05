@@ -13,6 +13,7 @@ import "moment/locale/vi";
 import ChatMessageInput from "./ChatMessageInput";
 import MessageReactions from "./MessageReactions";
 import ReplyPreviewBubble from "./ReplyPreviewBubble";
+import AiTypewriterText from "./AiTypewriterText";
 import ChatMediaLightbox from "./ChatMediaLightbox";
 import ForwardMessageModal from "./ForwardMessageModal";
 import SharedPostCard from "./SharedPostCard";
@@ -1453,12 +1454,24 @@ export default function ChatConversation({
                         const previewUrl = message.is_recalled
                           ? null
                           : findPreviewableUrl(message.content);
-                        const text = linkifyText(
-                          message.content,
-                          "",
-                          message.is_myself,
-                          mentionSet
-                        );
+                        const renderContent = (contentStr) =>
+                          linkifyText(
+                            contentStr,
+                            "",
+                            message.is_myself,
+                            mentionSet
+                          );
+                        const text =
+                          message.sender?.is_ai && !message.is_recalled ? (
+                            <AiTypewriterText
+                              content={message.content}
+                              messageId={message.id}
+                              createdAt={message.created_at}
+                              renderText={renderContent}
+                            />
+                          ) : (
+                            renderContent(message.content)
+                          );
                         if (!previewUrl) return text;
                         return (
                           <>
