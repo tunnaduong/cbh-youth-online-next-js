@@ -12,7 +12,9 @@ const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
 import MarkdownToolbar from "@/components/ui/MarkdownToolbar";
 import MarkdownRenderer from "@/components/ui/MarkdownRenderer";
 import MentionSuggestionsDropdown from "@/components/ui/MentionSuggestionsDropdown";
+import SlashCommandSuggestionsDropdown from "@/components/ui/SlashCommandSuggestionsDropdown";
 import { useMentionInput } from "@/hooks/useMentionInput";
+import { COMMENT_AI_COMMANDS, useSlashCommandInput } from "@/hooks/useSlashCommandInput";
 import { buildHtml, getCaretOffset, setCaretOffset, getContentText, makeProxyRef, applyHighlights } from "@/utils/richInput";
 import SortableImageGrid, { arrayMove } from "@/components/ui/SortableImageGrid";
 
@@ -49,6 +51,14 @@ export function CommentInput({
     suggestions,
     closeSuggestions,
   } = useMentionInput({ value: comment, onChange: setComment, inputRef: textareaRef });
+
+  const {
+    handleChange: handleSlashChange,
+    selectCommand: selectSlashCommand,
+    showSuggestions: showSlashSuggestions,
+    suggestions: slashSuggestions,
+    closeSuggestions: closeSlashSuggestions,
+  } = useSlashCommandInput({ value: comment, onChange: setComment, commands: COMMENT_AI_COMMANDS });
 
   const handleSubmit = () => {
     if (comment.trim() || selectedImages.length > 0) {
@@ -260,6 +270,7 @@ export function CommentInput({
                     const text = getContentText(el);
                     setComment(text);
                     handleMentionChange(text, offset);
+                    handleSlashChange(text);
                     // The DOM itself is never touched here - only the CSS
                     // Custom Highlight API is updated (see applyHighlights/
                     // richInput.js), which colors text without mutating the
@@ -282,6 +293,7 @@ export function CommentInput({
                     const text = getContentText(el);
                     setComment(text);
                     handleMentionChange(text, offset);
+                    handleSlashChange(text);
                     applyHighlights(el, text);
                   }}
                   onFocus={() => setIsFocused(true)}
@@ -311,6 +323,23 @@ export function CommentInput({
                       insertMention(user);
                     }}
                     onClose={closeSuggestions}
+                    anchorRef={divRef}
+                  />
+                )}
+                {showSlashSuggestions && (
+                  <SlashCommandSuggestionsDropdown
+                    suggestions={slashSuggestions}
+                    onSelect={(item) => {
+                      programmaticChangeRef.current = true;
+                      selectSlashCommand(item);
+                      requestAnimationFrame(() => {
+                        if (divRef.current) {
+                          divRef.current.focus();
+                          setCaretOffset(divRef.current, `${item.command} `.length);
+                        }
+                      });
+                    }}
+                    onClose={closeSlashSuggestions}
                     anchorRef={divRef}
                   />
                 )}

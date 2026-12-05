@@ -8,6 +8,11 @@ export const AI_COMMANDS = [
   { command: "/help", description: "Xem hướng dẫn sử dụng Yoyo AI" },
 ];
 
+export const COMMENT_AI_COMMANDS = [
+  { command: "/ai", description: "Hỏi Yoyo AI về bài viết hoặc bình luận này" },
+  { command: "/summary", description: "Tóm tắt nội dung bài viết và các bình luận" },
+];
+
 /**
  * Hook that shows the Yoyo AI command palette whenever the composer content
  * starts with "/" and nothing else has been typed yet. Local/static list,
@@ -17,7 +22,7 @@ export const AI_COMMANDS = [
  * @param {string} opts.value
  * @param {function} opts.onChange
  */
-export function useSlashCommandInput({ value, onChange }) {
+export function useSlashCommandInput({ value, onChange, commands = AI_COMMANDS }) {
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -32,11 +37,11 @@ export function useSlashCommandInput({ value, onChange }) {
       }
 
       const query = newValue.slice(1).toLowerCase();
-      const matches = AI_COMMANDS.filter((c) => c.command.slice(1).startsWith(query));
+      const matches = commands.filter((c) => c.command.slice(1).startsWith(query));
       setSuggestions(matches);
       setShowSuggestions(matches.length > 0);
     },
-    [onChange]
+    [onChange, commands]
   );
 
   const selectCommand = useCallback(
