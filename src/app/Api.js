@@ -1147,6 +1147,11 @@ export const submitConfession = (formData) =>
   Api.postFormDataRequest("/v1.0/confessions", formData);
 export const adminGetConfessions = (params) => Api.getRequest("/v1.0/admin/confessions", params);
 export const adminGetConfessionStats = () => Api.getRequest("/v1.0/admin/confessions/stats");
+export const adminGetConfessionSettings = () => Api.getRequest("/v1.0/admin/confessions/settings");
+export const adminUpdateConfessionSettings = (params) =>
+  Api.putRequest("/v1.0/admin/confessions/settings", params);
+export const adminResetConfessionSettings = () =>
+  Api.postRequest("/v1.0/admin/confessions/settings/reset");
 export const adminUpdateConfession = (id, params) =>
   Api.patchRequest(`/v1.0/admin/confessions/${id}`, params);
 export const adminApproveConfession = (id, params = {}) =>

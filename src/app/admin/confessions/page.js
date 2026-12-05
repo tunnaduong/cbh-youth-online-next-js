@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import dayjs from "dayjs";
 import {
   Alert,
@@ -32,6 +33,7 @@ import {
   ExportOutlined,
   FacebookOutlined,
   SendOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 import ResourceTable, { UserLink, fmtDate, errMsg } from "../_components/ResourceTable";
 import {
@@ -377,6 +379,7 @@ function ReviewModal({
   item,
   nextCfsNumber,
   facebookConfigured,
+  footerSettings,
   onClose,
   onSaved,
 }) {
@@ -416,9 +419,9 @@ function ReviewModal({
         content,
         author_alias: authorAlias.trim() || null,
       },
-      { includeFooter: true, includeAlias }
+      { includeFooter: true, includeAlias, footerSettings }
     );
-  }, [item, cfsNumber, nextCfsNumber, category, content, authorAlias, includeAlias]);
+  }, [item, cfsNumber, nextCfsNumber, category, content, authorAlias, includeAlias, footerSettings]);
 
   const handleCopy = async () => {
     try {
@@ -764,7 +767,7 @@ function ReviewModal({
               <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                 Mẫu bài đăng Facebook
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {authorAlias.trim() && (
                   <Checkbox
                     checked={includeAlias}
@@ -773,6 +776,12 @@ function ReviewModal({
                     <span className="text-xs">Kèm bút danh</span>
                   </Checkbox>
                 )}
+                <Link
+                  href="/admin/confessions/settings"
+                  className="text-xs text-primary-500 hover:text-primary-600 dark:text-[#6bcf60] dark:hover:text-[#86dc7c]"
+                >
+                  Sửa footer
+                </Link>
                 <Button size="small" icon={<CopyOutlined />} onClick={handleCopy}>
                   Copy bài mẫu
                 </Button>
@@ -943,6 +952,7 @@ function BatchCopyModal({
   open,
   items,
   facebookConfigured,
+  footerSettings,
   onClose,
   onDone,
 }) {
@@ -961,8 +971,8 @@ function BatchCopyModal({
 
   const unnumberedCount = sortedItems.filter((it) => !it.cfs_number).length;
   const combinedText = useMemo(
-    () => formatConfessionBatchForFacebook(sortedItems, { includeAlias }),
-    [sortedItems, includeAlias]
+    () => formatConfessionBatchForFacebook(sortedItems, { includeAlias, footerSettings }),
+    [sortedItems, includeAlias, footerSettings]
   );
 
   const handleCopy = async () => {
@@ -1055,21 +1065,29 @@ function BatchCopyModal({
             Có {unnumberedCount} bài chưa được duyệt nên chưa có mã #CBHCFS (hiện là #CBHCFS?). Nếu dùng &ldquo;Đăng gộp lên Facebook ngay&rdquo;, hệ thống sẽ tự động cấp số trước khi đăng.
           </div>
         )}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Checkbox
             checked={includeAlias}
             onChange={(e) => setIncludeAlias(e.target.checked)}
           >
             <span className="text-sm">Hiển thị bút danh (nếu người gửi có điền)</span>
           </Checkbox>
-          <a
-            href={FACEBOOK_PAGE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs"
-          >
-            Mở fanpage Facebook <ExportOutlined />
-          </a>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/confessions/settings"
+              className="text-xs text-primary-500 hover:text-primary-600 dark:text-[#6bcf60] dark:hover:text-[#86dc7c]"
+            >
+              Sửa footer
+            </Link>
+            <a
+              href={FACEBOOK_PAGE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs"
+            >
+              Mở fanpage Facebook <ExportOutlined />
+            </a>
+          </div>
         </div>
         <Input.TextArea
           readOnly
@@ -1093,6 +1111,7 @@ export default function AdminConfessionsPage() {
   const [busyId, setBusyId] = useState(null);
 
   const facebookConfigured = Boolean(stats?.facebook_configured);
+  const footerSettings = stats?.facebook_footer_settings || null;
 
   const loadStats = () =>
     adminGetConfessionStats()
@@ -1130,7 +1149,11 @@ export default function AdminConfessionsPage() {
 
   const handleQuickCopy = async (record) => {
     try {
-      const text = formatConfessionForFacebook(record, { includeFooter: true, includeAlias: true });
+      const text = formatConfessionForFacebook(record, {
+        includeFooter: true,
+        includeAlias: true,
+        footerSettings,
+      });
       await copyTextToClipboard(text);
       message.success(
         record.cfs_number
@@ -1449,6 +1472,9 @@ export default function AdminConfessionsPage() {
             >
               Fanpage Facebook
             </Button>
+            <Link href="/admin/confessions/settings">
+              <Button icon={<SettingOutlined />}>Cài đặt footer</Button>
+            </Link>
           </Space>
         }
         rowSelection={{
@@ -1479,6 +1505,7 @@ export default function AdminConfessionsPage() {
         item={selectedItem}
         nextCfsNumber={stats?.next_cfs_number || 1}
         facebookConfigured={facebookConfigured}
+        footerSettings={footerSettings}
         onClose={() => setSelectedItem(null)}
         onSaved={reload}
       />
@@ -1487,6 +1514,7 @@ export default function AdminConfessionsPage() {
         open={batchOpen}
         items={selectedRows}
         facebookConfigured={facebookConfigured}
+        footerSettings={footerSettings}
         onClose={() => setBatchOpen(false)}
         onDone={reload}
       />

@@ -38,6 +38,7 @@ import {
   CloudSyncOutlined,
   PrinterOutlined,
   MailOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content, Header } = Layout;
@@ -127,6 +128,7 @@ export const NAV_GROUPS = [
   {
     label: "HỆ THỐNG & APP",
     children: [
+      { key: "/admin/confessions/settings", icon: <SettingOutlined />, label: "Cài đặt Confession" },
       { key: "/admin/ads", icon: <AppstoreOutlined />, label: "Slot quảng cáo" },
       { key: "/admin/app-icon", icon: <AppstoreOutlined />, label: "Biểu tượng App" },
       { key: "/admin/app-ota", icon: <CloudSyncOutlined />, label: "Cập nhật OTA" },

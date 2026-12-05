@@ -91,9 +91,11 @@ const ACTIONS = {
   SUBMIT_CONFESSION: "Gửi confession",
   ADMIN_CHANGE_APP_ICON: "Thay đổi biểu tượng ứng dụng (App Icon)",
   ADMIN_FORCE_OTA_UPDATE: "Bắt buộc nâng cấp ứng dụng (Force OTA)",
+  ADMIN_UPDATE_CONFESSION_SETTINGS: "Cập nhật cài đặt footer Confession Facebook",
+  ADMIN_RESET_CONFESSION_SETTINGS: "Khôi phục cài đặt footer Confession Facebook",
 };
 
-const TARGETS = { profile: "Hồ sơ", topic: "Bài viết", account: "Tài khoản" };
+const TARGETS = { profile: "Hồ sơ", topic: "Bài viết", account: "Tài khoản", system_config: "Cấu hình hệ thống" };
 const PLATFORM_LABEL = { web: "Web", ios: "iOS", android: "Android" };
 
 const actionLabel = (type) => ACTIONS[type] || type;
