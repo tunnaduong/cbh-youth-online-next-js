@@ -608,6 +608,34 @@ const ChatProvider = ({ children }) => {
     markAsReadRef.current = markAsRead;
   }, [markAsRead]);
 
+  const handleAiStream = useCallback((conversationId, data) => {
+    if (!data?.stream_id || !data?.user_id) return;
+    const streamId = String(data.stream_id);
+    const tempId = `ai-stream-${streamId}`;
+    setMessages((prev) => {
+      const current = prev[conversationId] || [];
+      if (data.done) return { ...prev, [conversationId]: current.filter((m) => m.id !== tempId) };
+      const index = current.findIndex((m) => m.id === tempId);
+      const existing = index >= 0 ? current[index] : null;
+      const content = `${existing?.is_streaming ? (existing.content === "Đang tạo..." ? "" : existing.content) : ""}${data.delta || ""}`;
+      const streamMessage = {
+        id: tempId,
+        type: "message",
+        content: content || "Đang tạo...",
+        is_myself: false,
+        is_streaming: true,
+        sender: { id: data.user_id, username: "yoyo.ai", profile_name: "Yoyo AI", avatar_url: data.avatar_url, is_ai: true },
+        created_at: new Date().toISOString(),
+        reactions: { summary: [], total: 0, my_reactions: [] },
+      };
+      if (index >= 0) {
+        const next = [...current]; next[index] = streamMessage;
+        return { ...prev, [conversationId]: next };
+      }
+      return { ...prev, [conversationId]: [...current, streamMessage] };
+    });
+  }, []);
+
   // Realtime: a message was sent in `conversationId`. If that conversation is the one
   // currently open, refetch its messages (and mark read); otherwise just refresh the
   // conversation list so unread badges/notifications update via checkForNewMessages.
@@ -756,6 +784,7 @@ const ChatProvider = ({ children }) => {
         .listenForWhisper("typing", (data) =>
           handleTypingWhisper(conversationId, data)
         )
+        .listen(".ai.stream", (data) => handleAiStream(conversationId, data))
         .listen(".ai.typing", (data) => handleAiTyping(conversationId, data));
 
       channelsRef.current[conversationId] = channel;
@@ -767,6 +796,7 @@ const ChatProvider = ({ children }) => {
       handleMessageReacted,
       handleTypingWhisper,
       handleAiTyping,
+      handleAiStream,
     ]
   );
 
@@ -1231,6 +1261,7 @@ const ChatProvider = ({ children }) => {
     loading,
     sending,
     typingUsers,
+    handleAiStream,
     highlightMessageId,
 
     // Actions

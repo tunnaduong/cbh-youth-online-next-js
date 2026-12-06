@@ -263,6 +263,8 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
+- **Yoyo AI token streaming (`ChatProvider`)**: listens to `ai.stream`, shows the live Yoyo AI bubble starting with “Đang tạo...” and appends deltas until the authoritative persisted message arrives.
+
 - **Admin: sắp xếp theo thời gian mới nhất cho Kiểm duyệt AI (`/admin/moderation`) và Quản lý bài viết (`/admin/posts`)** (`src/app/admin/_components/ResourceTable.js`, `src/app/admin/moderation/page.js`, `src/app/admin/posts/page.js`; `npm run lint` & `npm run build:vinext` verified): bổ sung bộ lọc `sort` (`Thời gian: Mới nhất` / `Thời gian: Cũ nhất`, mặc định `newest`) và đồng bộ `sorter` trên cột thời gian (`Gửi lúc` / `Ngày tạo`) trong `ResourceTable` (truyền `(reload, values)` cho `columns`, hỗ trợ `allowClear: false` và `maxWidth: "100%"` trên bộ lọc, xử lý `extra.action === "sort"` ở `Table.onChange`).
 
 - **Fix lỗi không xác minh được Turnstile khi đăng nhập admin/web trên Cloudflare Workers (`vinext`)** (`next.config.mjs`, `INFO.md`, Cloudflare Turnstile widget `CYO`): sau khi chuyển deploy từ Vercel sang Cloudflare Workers qua `vinext`, biến `NEXT_PUBLIC_TURNSTILE_SITE_KEY` không có trong `.env`/`.env.local` khiến `vinext` inline giá trị rỗng vào client & SSR bundle (`turnstileEnabled = false`) và không gửi `turnstile_token` lên `api.chuyenbienhoa.com`. Đã thêm fallback `NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "0x4AAAAAAFOT3XX1ItDa2qD9"` trong `next.config.mjs` (và bổ sung vào `.env`/`.env.local` local), đồng thời cập nhật danh sách domain của widget `CYO` trên Cloudflare để hỗ trợ cả `cbh-youth-online-next-js.fatties.workers.dev`, `localhost` và `127.0.0.1`.
