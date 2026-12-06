@@ -88,7 +88,7 @@ const ResourceTable = forwardRef(function ResourceTable(
   const setFilter = (key, v) => setValues((prev) => ({ ...prev, [key]: v }));
 
   const screens = Grid.useBreakpoint();
-  const resolvedColumns = typeof columns === "function" ? columns(reload) : columns;
+  const resolvedColumns = typeof columns === "function" ? columns(reload, values) : columns;
   const tableColumns = screens.md
     ? resolvedColumns
     : resolvedColumns.map(({ fixed, ...column }) => column);
@@ -112,7 +112,7 @@ const ResourceTable = forwardRef(function ResourceTable(
                 key={f.key}
                 allowClear
                 placeholder={f.placeholder || "Tìm kiếm..."}
-                style={{ width: f.width || 280 }}
+                style={{ width: f.width || 280, maxWidth: "100%" }}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -123,9 +123,9 @@ const ResourceTable = forwardRef(function ResourceTable(
             ) : (
               <Select
                 key={f.key}
-                allowClear
+                allowClear={f.allowClear ?? true}
                 placeholder={f.placeholder}
-                style={{ width: f.width || 180 }}
+                style={{ width: f.width || 180, maxWidth: "100%" }}
                 value={values[f.key] ?? undefined}
                 onChange={(v) => setFilter(f.key, v)}
                 options={f.options}
@@ -151,7 +151,16 @@ const ResourceTable = forwardRef(function ResourceTable(
           showTotal: (t) => `${t} mục`,
           style: { padding: "0 16px" },
         }}
-        onChange={(p) => load(p.current, p.pageSize)}
+        onChange={(p, _f, s, extra) => {
+          if (extra?.action === "sort") {
+            const sorter = Array.isArray(s) ? s[0] : s;
+            if (sorter?.field === "created_at" || sorter?.columnKey === "created_at") {
+              setFilter("sort", sorter.order === "ascend" ? "oldest" : "newest");
+              return;
+            }
+          }
+          load(p.current, p.pageSize);
+        }}
       />
       </div>
     </div>

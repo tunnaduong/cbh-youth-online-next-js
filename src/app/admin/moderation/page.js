@@ -174,7 +174,7 @@ export default function AdminModerationPage() {
     }
   };
 
-  const columns = [
+  const columns = (_reload, values) => [
     { title: "ID", dataIndex: "id", width: 70 },
     {
       title: "Loại",
@@ -251,7 +251,16 @@ export default function AdminModerationPage() {
       width: 120,
       render: (s) => <Tag color={STATUS_COLOR[s]}>{STATUS_LABEL[s] || s}</Tag>,
     },
-    { title: "Gửi lúc", dataIndex: "created_at", render: fmtDate, width: 160 },
+    {
+      title: "Gửi lúc",
+      dataIndex: "created_at",
+      key: "created_at",
+      render: fmtDate,
+      width: 160,
+      sorter: true,
+      sortDirections: ["descend", "ascend"],
+      sortOrder: values?.sort === "oldest" ? "ascend" : "descend",
+    },
     {
       title: "Xử lý lúc",
       dataIndex: "reviewed_at",
@@ -356,8 +365,19 @@ export default function AdminModerationPage() {
               { value: "story", label: "Tin" },
             ],
           },
+          {
+            key: "sort",
+            type: "select",
+            placeholder: "Sắp xếp",
+            allowClear: false,
+            width: 195,
+            options: [
+              { value: "newest", label: "Thời gian: Mới nhất" },
+              { value: "oldest", label: "Thời gian: Cũ nhất" },
+            ],
+          },
         ]}
-        defaultFilters={{ status: "pending" }}
+        defaultFilters={{ status: "pending", sort: "newest" }}
       />
 
       <Modal

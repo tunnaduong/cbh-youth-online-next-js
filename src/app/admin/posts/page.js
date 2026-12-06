@@ -18,7 +18,7 @@ export default function AdminPostsPage() {
     }
   };
 
-  const columns = (reload) => [
+  const columns = (reload, values) => [
     { title: "ID", dataIndex: "id", width: 70 },
     {
       title: "Tiêu đề",
@@ -55,7 +55,15 @@ export default function AdminPostsPage() {
         </Space>
       ),
     },
-    { title: "Ngày tạo", dataIndex: "created_at", render: fmtDate },
+    {
+      title: "Ngày tạo",
+      dataIndex: "created_at",
+      key: "created_at",
+      render: fmtDate,
+      sorter: true,
+      sortDirections: ["descend", "ascend"],
+      sortOrder: values?.sort === "oldest" ? "ascend" : "descend",
+    },
     {
       title: "",
       key: "actions",
@@ -119,7 +127,19 @@ export default function AdminPostsPage() {
             { value: "private", label: "Riêng tư" },
           ],
         },
+        {
+          key: "sort",
+          type: "select",
+          placeholder: "Sắp xếp",
+          allowClear: false,
+          width: 195,
+          options: [
+            { value: "newest", label: "Thời gian: Mới nhất" },
+            { value: "oldest", label: "Thời gian: Cũ nhất" },
+          ],
+        },
       ]}
+      defaultFilters={{ sort: "newest" }}
     />
   );
 }
