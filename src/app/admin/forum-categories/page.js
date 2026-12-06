@@ -93,6 +93,7 @@ export default function AdminForumCategoriesPage() {
       name: row?.name || "",
       slug: row?.slug || "",
       description: row?.description || "",
+      seo_description: row?.seo_description || "",
       arrange: row?.arrange ?? categories.length + 1,
       role_restriction: row?.role_restriction || "",
       background_image: row?.background_image || "",
@@ -376,6 +377,9 @@ export default function AdminForumCategoriesPage() {
           </Form.Item>
           <Form.Item name="description" label="Mô tả">
             <Input.TextArea rows={3} />
+          </Form.Item>
+          <Form.Item name="seo_description" label="Mô tả SEO">
+            <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
