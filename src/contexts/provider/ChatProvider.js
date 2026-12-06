@@ -40,6 +40,7 @@ const ChatProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [typingUsers, setTypingUsers] = useState({}); // { conversationId: { [userId]: { userId, isAi } } }
+  const [aiStreams, setAiStreams] = useState({}); // { conversationId: { streamId, userId, avatarUrl, content } }
   const [highlightMessageId, setHighlightMessageId] = useState(null);
 
   const previousConversationsRef = useRef([]); // Track previous conversations to detect new messages
@@ -729,6 +730,28 @@ const ChatProvider = ({ children }) => {
     }
   }, [setTypingEntry, clearTypingEntry]);
 
+  const handleAiStream = useCallback((conversationId, data) => {
+    if (!data?.stream_id) return;
+    if (data.done) {
+      setAiStreams((prev) => {
+        if (!prev[conversationId]) return prev;
+        const next = { ...prev };
+        delete next[conversationId];
+        return next;
+      });
+      return;
+    }
+    setAiStreams((prev) => ({
+      ...prev,
+      [conversationId]: {
+        streamId: data.stream_id,
+        userId: data.user_id,
+        avatarUrl: data.avatar_url,
+        content: data.content || "",
+      },
+    }));
+  }, []);
+
   // Realtime: someone reacted (or unreacted) to a message in `conversationId` -
   // patch that message's reaction summary directly, no need to refetch.
   const handleMessageReacted = useCallback((conversationId, data) => {
@@ -756,7 +779,8 @@ const ChatProvider = ({ children }) => {
         .listenForWhisper("typing", (data) =>
           handleTypingWhisper(conversationId, data)
         )
-        .listen(".ai.typing", (data) => handleAiTyping(conversationId, data));
+        .listen(".ai.typing", (data) => handleAiTyping(conversationId, data))
+        .listen(".ai.stream", (data) => handleAiStream(conversationId, data));
 
       channelsRef.current[conversationId] = channel;
     },
@@ -767,6 +791,7 @@ const ChatProvider = ({ children }) => {
       handleMessageReacted,
       handleTypingWhisper,
       handleAiTyping,
+      handleAiStream,
     ]
   );
 
@@ -1231,6 +1256,7 @@ const ChatProvider = ({ children }) => {
     loading,
     sending,
     typingUsers,
+    aiStreams,
     highlightMessageId,
 
     // Actions

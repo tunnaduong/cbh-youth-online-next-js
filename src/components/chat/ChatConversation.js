@@ -201,6 +201,7 @@ export default function ChatConversation({
     loadConversations,
     selectConversation,
     typingUsers,
+    aiStreams,
     sendTyping,
     reactToMessage,
     removeMessageReaction,
@@ -243,7 +244,9 @@ export default function ChatConversation({
   }, [conversationMessages]);
   const isGroupChat = conversation?.type === "group";
   const conversationTypingUsers = conversationId ? typingUsers[conversationId] : null;
-  const typingEntries = conversationTypingUsers ? Object.values(conversationTypingUsers) : [];
+  const activeAiStream = conversationId ? aiStreams?.[conversationId] : null;
+  const typingEntries = (conversationTypingUsers ? Object.values(conversationTypingUsers) : [])
+    .filter((entry) => !(activeAiStream?.content && entry.userId === activeAiStream.userId));
   const messageCount = conversationMessages.length;
 
   // Typing entries only carry a user_id (see ChatProvider.js's sendTyping) -
@@ -1577,6 +1580,21 @@ export default function ChatConversation({
             background - the same one the messages themselves float over -
             instead of the plain page background below, which looked like
             an ugly opaque white box cutting across the chat wallpaper. */}
+        {activeAiStream?.content ? (
+          <div className="flex items-end gap-2">
+            <Avatar className="w-7 h-7 shrink-0 border border-blue-200 dark:border-blue-800">
+              <AvatarImage src={activeAiStream.avatarUrl || ""} alt="Yoyo AI" />
+              <AvatarFallback className="text-[10px]">AI</AvatarFallback>
+            </Avatar>
+            <div className="rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere] w-fit max-w-[260px] min-w-0 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 dark:text-white">
+              {activeAiStream.content}
+              <span
+                aria-hidden="true"
+                className="inline-block w-[2px] h-[1em] ml-0.5 align-middle bg-current animate-pulse"
+              />
+            </div>
+          </div>
+        ) : null}
         {typingEntries.length > 0 && (
           <div className="flex items-center gap-1.5">
             <div className="flex -space-x-1.5">
