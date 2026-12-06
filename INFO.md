@@ -263,6 +263,8 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
+- **Fix: `ads.txt` not found on `chuyenbienhoa.com`** (`next.config.mjs`): the bare-domain catch-all redirect sent `/ads.txt` to `www.../ads.txt/` (trailing slash added, then a second redirect back), so AdSense's crawler on the root domain never got a 200. `ads.txt` is now excluded from that redirect, so the bare domain serves `public/ads.txt` directly.
+
 - **Yoyo AI token streaming (`ChatProvider`)**: listens to `ai.stream`, shows the live Yoyo AI bubble starting with “Đang tạo...” and appends deltas until the authoritative persisted message arrives.
 
 - **Admin: sắp xếp theo thời gian mới nhất cho Kiểm duyệt AI (`/admin/moderation`) và Quản lý bài viết (`/admin/posts`)** (`src/app/admin/_components/ResourceTable.js`, `src/app/admin/moderation/page.js`, `src/app/admin/posts/page.js`; `npm run lint` & `npm run build:vinext` verified): bổ sung bộ lọc `sort` (`Thời gian: Mới nhất` / `Thời gian: Cũ nhất`, mặc định `newest`) và đồng bộ `sorter` trên cột thời gian (`Gửi lúc` / `Ngày tạo`) trong `ResourceTable` (truyền `(reload, values)` cho `columns`, hỗ trợ `allowClear: false` và `maxWidth: "100%"` trên bộ lọc, xử lý `extra.action === "sort"` ở `Table.onChange`).

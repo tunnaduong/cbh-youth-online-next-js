@@ -85,8 +85,10 @@ const nextConfig = {
         permanent: true,
       },
       {
-        // Any first path segment other than ".well-known".
-        source: "/:first((?!\\.well-known(?:/|$))[^/]+)/:rest*",
+        // Any first path segment other than ".well-known" and "ads.txt"
+        // (crawlers read ads.txt on the bare domain and must get a 200 there;
+        // the catch-all also appended a trailing slash: /ads.txt -> /ads.txt/).
+        source: "/:first((?!\\.well-known(?:/|$)|ads\\.txt$)[^/]+)/:rest*",
         has: bareDomain,
         destination: "https://www.chuyenbienhoa.com/:first/:rest*",
         permanent: true,
