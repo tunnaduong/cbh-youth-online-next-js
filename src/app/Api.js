@@ -1040,6 +1040,16 @@ export const adminSaveShopCategory = (id, params) =>
   id ? Api.putRequest(`/v1.0/admin/shop/categories/${id}`, params) : Api.postRequest("/v1.0/admin/shop/categories", params);
 export const adminDeleteShopCategory = (id) => Api.deleteRequest(`/v1.0/admin/shop/categories/${id}`);
 
+export const adminGetForumCategories = (params) => Api.getRequest("/v1.0/admin/forum/categories", params);
+export const adminSaveForumCategory = (id, params) =>
+  id ? Api.putRequest(`/v1.0/admin/forum/categories/${id}`, params) : Api.postRequest("/v1.0/admin/forum/categories", params);
+export const adminDeleteForumCategory = (id) => Api.deleteRequest(`/v1.0/admin/forum/categories/${id}`);
+
+export const adminGetForumSubforums = (params) => Api.getRequest("/v1.0/admin/forum/subforums", params);
+export const adminSaveForumSubforum = (id, params) =>
+  id ? Api.putRequest(`/v1.0/admin/forum/subforums/${id}`, params) : Api.postRequest("/v1.0/admin/forum/subforums", params);
+export const adminDeleteForumSubforum = (id) => Api.deleteRequest(`/v1.0/admin/forum/subforums/${id}`);
+
 export const adminGetShopProducts = (params) => Api.getRequest("/v1.0/admin/shop/products", params);
 export const adminSaveShopProduct = (id, params) =>
   id ? Api.putRequest(`/v1.0/admin/shop/products/${id}`, params) : Api.postRequest("/v1.0/admin/shop/products", params);

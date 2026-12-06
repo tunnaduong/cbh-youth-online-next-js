@@ -39,6 +39,7 @@ import {
   PrinterOutlined,
   MailOutlined,
   SettingOutlined,
+  FolderOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content, Header } = Layout;
@@ -95,6 +96,7 @@ export const NAV_GROUPS = [
     label: "NỘI DUNG",
     children: [
       { key: "/admin/posts", icon: <FileTextOutlined />, label: "Bài viết" },
+      { key: "/admin/forum-categories", icon: <FolderOutlined />, label: "Danh mục diễn đàn" },
       { key: "/admin/comments", icon: <CommentOutlined />, label: "Bình luận" },
       { key: "/admin/reports", icon: <FlagOutlined />, label: "Báo cáo" },
       { key: "/admin/violations", icon: <AlertOutlined />, label: "Vi phạm HS & lớp" },
