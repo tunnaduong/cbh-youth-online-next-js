@@ -613,6 +613,12 @@ const ChatProvider = ({ children }) => {
   // currently open, refetch its messages (and mark read); otherwise just refresh the
   // conversation list so unread badges/notifications update via checkForNewMessages.
   const handleMessageSent = useCallback((conversationId) => {
+    setAiStreams((prev) => {
+      if (!prev[conversationId]) return prev;
+      const next = { ...prev };
+      delete next[conversationId];
+      return next;
+    });
     const isViewingThisConversation =
       isOpenRef.current &&
       !isMinimizedRef.current &&
@@ -730,8 +736,13 @@ const ChatProvider = ({ children }) => {
     }
   }, [setTypingEntry, clearTypingEntry]);
 
+  const aiStreamTimeoutsRef = useRef({});
   const handleAiStream = useCallback((conversationId, data) => {
     if (!data?.stream_id) return;
+    if (aiStreamTimeoutsRef.current[conversationId]) {
+      clearTimeout(aiStreamTimeoutsRef.current[conversationId]);
+      delete aiStreamTimeoutsRef.current[conversationId];
+    }
     if (data.done) {
       setAiStreams((prev) => {
         if (!prev[conversationId]) return prev;
@@ -750,6 +761,15 @@ const ChatProvider = ({ children }) => {
         content: data.content || "",
       },
     }));
+    aiStreamTimeoutsRef.current[conversationId] = setTimeout(() => {
+      setAiStreams((prev) => {
+        if (!prev[conversationId]) return prev;
+        const next = { ...prev };
+        delete next[conversationId];
+        return next;
+      });
+      delete aiStreamTimeoutsRef.current[conversationId];
+    }, 15000);
   }, []);
 
   // Realtime: someone reacted (or unreacted) to a message in `conversationId` -
