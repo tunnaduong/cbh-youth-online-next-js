@@ -263,6 +263,8 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
+- **Chat follows Yoyo AI's streamed reply** (`src/components/chat/ChatConversation.js`): while a reply streams (`is_streaming` bubble from `ChatProvider.handleAiStream`) the list keeps its newest words in view. `stickToBottomRef` records on scroll whether the list was at the bottom (within 120px) - the old check measured after each render, so a big streamed chunk pushed the bottom past its 100px threshold and the list stopped following. A new answer always brings the list down; scrolling up mid-answer stops the follow until the user is back at the bottom.
+
 - **Fix: `ads.txt` not found on `chuyenbienhoa.com`** (`next.config.mjs`): the bare-domain catch-all redirect sent `/ads.txt` to `www.../ads.txt/` (trailing slash added, then a second redirect back), so AdSense's crawler on the root domain never got a 200. `ads.txt` is now excluded from that redirect, so the bare domain serves `public/ads.txt` directly.
 
 - **Yoyo AI token streaming (`ChatProvider`)**: listens to `ai.stream`, shows the live Yoyo AI bubble starting with “Đang tạo...” and appends deltas until the authoritative persisted message arrives.

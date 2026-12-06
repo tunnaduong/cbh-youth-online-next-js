@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { message as antdMessage, Dropdown } from "antd";
@@ -409,6 +409,40 @@ export default function ChatConversation({
     return () => clearTimeout(timer);
   }, [highlightMessageId, conversationMessages]);
 
+  // Whether the list was at (or near) the bottom before the latest update.
+  // Measured on scroll, not after a render: a big chunk of Yoyo's streamed
+  // text can grow the list by more than any threshold in one go, and a
+  // check made after that render would think the user had scrolled away.
+  const stickToBottomRef = useRef(true);
+  useEffect(() => {
+    stickToBottomRef.current = true;
+  }, [conversationId]);
+
+  // Yoyo AI's reply while it streams: keep the newest words in view. A new
+  // answer always brings the list down to it; scrolling up mid-answer stops
+  // the follow until the user is back at the bottom.
+  const streamingMessage = useMemo(() => {
+    for (let i = conversationMessages.length - 1; i >= 0; i--) {
+      if (conversationMessages[i]?.is_streaming) return conversationMessages[i];
+    }
+    return null;
+  }, [conversationMessages]);
+  const followedStreamIdRef = useRef(null);
+  useLayoutEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container || !streamingMessage) {
+      followedStreamIdRef.current = null;
+      return;
+    }
+    if (followedStreamIdRef.current !== streamingMessage.id) {
+      followedStreamIdRef.current = streamingMessage.id;
+      stickToBottomRef.current = true;
+    }
+    if (stickToBottomRef.current) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [streamingMessage?.id, streamingMessage?.content]);
+
   // Auto-scroll to bottom on initial load or new messages
   useEffect(() => {
     if (messagesContainerRef.current && conversationMessages.length > 0) {
@@ -425,12 +459,9 @@ export default function ChatConversation({
           }
         }, 100);
       } else {
-        // On subsequent updates, only scroll if near bottom
-        const isNearBottom =
-          container.scrollHeight - container.scrollTop <=
-          container.clientHeight + 100;
-
-        if (isNearBottom) {
+        // On subsequent updates, only scroll if the user was at the bottom
+        // before this update (stickToBottomRef, kept by onScroll).
+        if (stickToBottomRef.current) {
           container.scrollTop = container.scrollHeight;
         }
       }
@@ -440,6 +471,10 @@ export default function ChatConversation({
   // Load more messages when scrolling to top
   const handleScroll = async () => {
     const container = messagesContainerRef.current;
+    if (container) {
+      stickToBottomRef.current =
+        container.scrollHeight - container.scrollTop - container.clientHeight <= 120;
+    }
     if (!container || isLoadingMore || !hasMorePages) return;
 
     if (container.scrollTop === 0) {
