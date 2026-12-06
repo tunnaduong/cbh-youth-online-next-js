@@ -40,7 +40,6 @@ const ChatProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [typingUsers, setTypingUsers] = useState({}); // { conversationId: { [userId]: { userId, isAi } } }
-  const [aiStreams, setAiStreams] = useState({}); // { conversationId: { streamId, userId, avatarUrl, content } }
   const [highlightMessageId, setHighlightMessageId] = useState(null);
 
   const previousConversationsRef = useRef([]); // Track previous conversations to detect new messages
@@ -613,12 +612,6 @@ const ChatProvider = ({ children }) => {
   // currently open, refetch its messages (and mark read); otherwise just refresh the
   // conversation list so unread badges/notifications update via checkForNewMessages.
   const handleMessageSent = useCallback((conversationId) => {
-    setAiStreams((prev) => {
-      if (!prev[conversationId]) return prev;
-      const next = { ...prev };
-      delete next[conversationId];
-      return next;
-    });
     const isViewingThisConversation =
       isOpenRef.current &&
       !isMinimizedRef.current &&
@@ -736,42 +729,6 @@ const ChatProvider = ({ children }) => {
     }
   }, [setTypingEntry, clearTypingEntry]);
 
-  const aiStreamTimeoutsRef = useRef({});
-  const handleAiStream = useCallback((conversationId, data) => {
-    if (!data?.stream_id) return;
-    if (aiStreamTimeoutsRef.current[conversationId]) {
-      clearTimeout(aiStreamTimeoutsRef.current[conversationId]);
-      delete aiStreamTimeoutsRef.current[conversationId];
-    }
-    if (data.done) {
-      setAiStreams((prev) => {
-        if (!prev[conversationId]) return prev;
-        const next = { ...prev };
-        delete next[conversationId];
-        return next;
-      });
-      return;
-    }
-    setAiStreams((prev) => ({
-      ...prev,
-      [conversationId]: {
-        streamId: data.stream_id,
-        userId: data.user_id,
-        avatarUrl: data.avatar_url,
-        content: data.content || "",
-      },
-    }));
-    aiStreamTimeoutsRef.current[conversationId] = setTimeout(() => {
-      setAiStreams((prev) => {
-        if (!prev[conversationId]) return prev;
-        const next = { ...prev };
-        delete next[conversationId];
-        return next;
-      });
-      delete aiStreamTimeoutsRef.current[conversationId];
-    }, 15000);
-  }, []);
-
   // Realtime: someone reacted (or unreacted) to a message in `conversationId` -
   // patch that message's reaction summary directly, no need to refetch.
   const handleMessageReacted = useCallback((conversationId, data) => {
@@ -799,8 +756,7 @@ const ChatProvider = ({ children }) => {
         .listenForWhisper("typing", (data) =>
           handleTypingWhisper(conversationId, data)
         )
-        .listen(".ai.typing", (data) => handleAiTyping(conversationId, data))
-        .listen(".ai.stream", (data) => handleAiStream(conversationId, data));
+        .listen(".ai.typing", (data) => handleAiTyping(conversationId, data));
 
       channelsRef.current[conversationId] = channel;
     },
@@ -811,7 +767,6 @@ const ChatProvider = ({ children }) => {
       handleMessageReacted,
       handleTypingWhisper,
       handleAiTyping,
-      handleAiStream,
     ]
   );
 
@@ -1276,7 +1231,6 @@ const ChatProvider = ({ children }) => {
     loading,
     sending,
     typingUsers,
-    aiStreams,
     highlightMessageId,
 
     // Actions
