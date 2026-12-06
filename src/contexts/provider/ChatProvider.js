@@ -627,7 +627,7 @@ const ChatProvider = ({ children }) => {
           if (!current.some((m) => m.id === tempId)) return prev;
           return { ...prev, [conversationId]: current.filter((m) => m.id !== tempId) };
         });
-      }, 45000);
+      }, 150000);
     } else {
       delete timers[tempId];
     }
