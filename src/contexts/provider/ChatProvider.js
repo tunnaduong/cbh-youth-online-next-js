@@ -50,6 +50,7 @@ const ChatProvider = ({ children }) => {
   // Realtime (Reverb/Echo) plumbing
   const channelsRef = useRef({}); // { conversationId: Echo presence channel }
   const typingTimeoutsRef = useRef({}); // { conversationId: { [userId]: auto-clear timer } }
+  const aiStreamTimeoutsRef = useRef({}); // { [tempMessageId]: auto-clear timer }
   const typingLastSentRef = useRef({}); // { conversationId: timestamp of last whisper sent }
   const isOpenRef = useRef(isOpen);
   const isMinimizedRef = useRef(isMinimized);
@@ -612,12 +613,36 @@ const ChatProvider = ({ children }) => {
     if (!data?.stream_id || !data?.user_id) return;
     const streamId = String(data.stream_id);
     const tempId = `ai-stream-${streamId}`;
+    const timers = aiStreamTimeoutsRef.current;
+
+    // The stream's own "done" event is the normal end. This timer is the
+    // fallback: if it is lost (socket dropped mid-answer) the "Đang tạo..."
+    // bubble must not stay on screen forever.
+    clearTimeout(timers[tempId]);
+    if (!data.done) {
+      timers[tempId] = setTimeout(() => {
+        delete timers[tempId];
+        setMessages((prev) => {
+          const current = prev[conversationId] || [];
+          if (!current.some((m) => m.id === tempId)) return prev;
+          return { ...prev, [conversationId]: current.filter((m) => m.id !== tempId) };
+        });
+      }, 45000);
+    } else {
+      delete timers[tempId];
+    }
+
     setMessages((prev) => {
       const current = prev[conversationId] || [];
       if (data.done) return { ...prev, [conversationId]: current.filter((m) => m.id !== tempId) };
       const index = current.findIndex((m) => m.id === tempId);
       const existing = index >= 0 ? current[index] : null;
-      const content = `${existing?.is_streaming ? (existing.content === "Đang tạo..." ? "" : existing.content) : ""}${data.delta || ""}`;
+      const previous = data.reset
+        ? ""
+        : existing?.is_streaming
+          ? (existing.content === "Đang tạo..." ? "" : existing.content)
+          : "";
+      const content = `${previous}${data.delta || ""}`;
       const streamMessage = {
         id: tempId,
         type: "message",
