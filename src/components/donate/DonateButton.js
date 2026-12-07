@@ -11,9 +11,9 @@ import { useChatContext } from "@/contexts/Support";
 // Same receiving account as the wallet deposit page (SePay). The transfer
 // content has no "MW" code and no 6+ digit number, so the SePay webhook
 // ignores it and no points are credited - it's a plain donation.
-const ACCOUNT_NO = process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_NO || "99421112003";
-const BANK_NAME = process.env.NEXT_PUBLIC_SEPAY_BANK_NAME || "TPB";
-const BANK_LABEL = "TPBank";
+const ACCOUNT_NO = process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_NO || "29386521";
+const BANK_NAME = process.env.NEXT_PUBLIC_SEPAY_BANK_NAME || "ACB";
+const BANK_LABEL = "ACB";
 const TRANSFER_CONTENT = "UNG HO CBH YOUTH ONLINE";
 
 const QUICK_AMOUNTS = [20000, 50000, 100000, 200000];

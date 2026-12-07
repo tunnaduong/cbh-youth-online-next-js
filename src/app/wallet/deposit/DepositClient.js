@@ -122,8 +122,8 @@ export default function DepositClient() {
       setSuccess(false); // Reset success state
 
       // Cấu hình thông tin tài khoản nhận tiền (Nên lấy từ Env hoặc API config)
-      const accountNo = process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_NO || "99421112003";
-      const bankName = process.env.NEXT_PUBLIC_SEPAY_BANK_NAME || "TPBank";
+      const accountNo = process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_NO || "29386521";
+      const bankName = process.env.NEXT_PUBLIC_SEPAY_BANK_NAME || "ACB";
       const template = "compact"; // compact, print, etc.
 
       // Nội dung chuyển khoản: MW + ID + UnixTimestamp (created_at)
@@ -315,13 +315,13 @@ export default function DepositClient() {
                         <div className="space-y-3 text-sm">
                           <div className="flex justify-between items-center">
                             <span className="text-gray-500">Ngân hàng</span>
-                            <span className="font-semibold text-gray-900 dark:text-gray-100">TP Bank</span>
+                            <span className="font-semibold text-gray-900 dark:text-gray-100">ACB</span>
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-gray-500">Số tài khoản</span>
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-gray-900 dark:text-gray-100">99421112003</span>
-                              <Text className="text-green-600 cursor-pointer text-xs font-medium" onClick={() => copyAccount("99421112003")}>
+                              <span className="font-semibold text-gray-900 dark:text-gray-100">29386521</span>
+                              <Text className="text-green-600 cursor-pointer text-xs font-medium" onClick={() => copyAccount("29386521")}>
                                 {copiedAccount ? "Đã chép" : "Sao chép"}
                               </Text>
                             </div>
