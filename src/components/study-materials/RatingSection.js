@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { StarOutline, Star } from "react-ionicons";
+import StarOutline from "react-ionicons/lib/StarOutline";
+import Star from "react-ionicons/lib/Star";
 import { rateMaterial } from "@/app/Api";
 import { message } from "antd";
 

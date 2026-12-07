@@ -1,13 +1,16 @@
 import GamePlayClient from "./GamePlayClient";
-import { getGame } from "@/app/Api";
+import { getServer } from "@/utils/serverFetch";
 import { enhanceMetadataWithURLs } from "@/utils/seo";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   let game = null;
   try {
-    const res = await getGame(slug);
-    game = res?.data || res;
+    // serverFetch, not the axios client in Api.js (kept axios out of the
+    // Worker's server bundle). Public data: cached for 5 minutes.
+    game = await getServer(`/v1.0/games/${encodeURIComponent(slug)}`, {
+      revalidate: 300,
+    });
   } catch {
     // fall through to generic metadata below
   }

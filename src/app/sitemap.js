@@ -5,6 +5,9 @@ const baseURL =
 const siteURL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.chuyenbienhoa.com";
 
+// Serve the generated sitemap from cache for an hour.
+export const revalidate = 3600;
+
 // Fetch forum categories
 async function getForumCategories() {
   try {
@@ -14,7 +17,9 @@ async function getForumCategories() {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      cache: "no-store",
+      // Cached for an hour: the full post list is big and crawlers hit
+      // this often - rebuilding it each time cost the Worker CPU/memory.
+      next: { revalidate: 3600 },
     });
 
     if (!response.ok) {
@@ -38,7 +43,9 @@ async function getRecentPosts() {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      cache: "no-store",
+      // Cached for an hour: the full post list is big and crawlers hit
+      // this often - rebuilding it each time cost the Worker CPU/memory.
+      next: { revalidate: 3600 },
     });
 
     if (!response.ok) {

@@ -4,36 +4,34 @@
 // Explore-specific nav instead of the main forum sidebar.
 import { ArrowLeft } from "lucide-react";
 import { message } from "antd";
-import {
-  HomeOutline,
-  Home,
-  BookOutline,
-  Book,
-  SearchOutline,
-  Search,
-  MapOutline,
-  Map,
-  TimeOutline,
-  Time,
-  PrintOutline,
-  Print,
-  HelpCircle,
-  GameControllerOutline,
-  GameController,
-  TrophyOutline,
-  Trophy,
-  PeopleOutline,
-  People,
-  Location,
-  Help,
-  DocumentTextOutline,
-  CalendarOutline,
-  BusinessOutline,
-  BulbOutline,
-  MailOutline,
-  Mail,
-  HeartOutline,
-} from "react-ionicons";
+import HomeOutline from "react-ionicons/lib/HomeOutline";
+import Home from "react-ionicons/lib/Home";
+import BookOutline from "react-ionicons/lib/BookOutline";
+import Book from "react-ionicons/lib/Book";
+import SearchOutline from "react-ionicons/lib/SearchOutline";
+import Search from "react-ionicons/lib/Search";
+import MapOutline from "react-ionicons/lib/MapOutline";
+import Map from "react-ionicons/lib/Map";
+import TimeOutline from "react-ionicons/lib/TimeOutline";
+import Time from "react-ionicons/lib/Time";
+import PrintOutline from "react-ionicons/lib/PrintOutline";
+import Print from "react-ionicons/lib/Print";
+import HelpCircle from "react-ionicons/lib/HelpCircle";
+import GameControllerOutline from "react-ionicons/lib/GameControllerOutline";
+import GameController from "react-ionicons/lib/GameController";
+import TrophyOutline from "react-ionicons/lib/TrophyOutline";
+import Trophy from "react-ionicons/lib/Trophy";
+import PeopleOutline from "react-ionicons/lib/PeopleOutline";
+import People from "react-ionicons/lib/People";
+import Location from "react-ionicons/lib/Location";
+import Help from "react-ionicons/lib/Help";
+import DocumentTextOutline from "react-ionicons/lib/DocumentTextOutline";
+import CalendarOutline from "react-ionicons/lib/CalendarOutline";
+import BusinessOutline from "react-ionicons/lib/BusinessOutline";
+import BulbOutline from "react-ionicons/lib/BulbOutline";
+import MailOutline from "react-ionicons/lib/MailOutline";
+import Mail from "react-ionicons/lib/Mail";
+import HeartOutline from "react-ionicons/lib/HeartOutline";
 
 // Visual theme for each card on the Explore screen (mirrors the mobile app).
 const theme = (color, lightBg, lightBorder, darkBg, darkBorder) => ({

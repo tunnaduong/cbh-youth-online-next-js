@@ -5,7 +5,8 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { message } from "antd";
-import { SearchOutline, ArrowForward } from "react-ionicons";
+import SearchOutline from "react-ionicons/lib/SearchOutline";
+import ArrowForward from "react-ionicons/lib/ArrowForward";
 import { Sparkles } from "lucide-react";
 import { EXPLORE_FEATURES, getExploreSidebarItems } from "@/data/exploreFeatures";
 

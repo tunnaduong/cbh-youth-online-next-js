@@ -1,22 +1,25 @@
-import React from "react";
+import React, { cache } from "react";
 import { getServer } from "@/utils/serverFetch";
 import { notFound } from "next/navigation";
 import { getOgImageURL, OG_IMAGE_SIZE } from "@/utils/seo";
 import ProfileClient from "../ProfileClient";
 
-// Server-side data fetching for user profile
-async function getUserProfileServer(username) {
+// Server-side data fetching for user profile. React `cache` makes
+// generateMetadata and the page share one API call per request.
+const getUserProfileServer = cache(async (username) => {
   try {
-    const data = await getServer(`/v1.0/users/${username}/profile`);
+    const data = await getServer(
+      `/v1.0/users/${encodeURIComponent(username)}/profile`
+    );
     return data;
   } catch (error) {
-    console.error("Error fetching user profile:", error);
     if (error.message.includes("404")) {
       return null;
     }
+    console.error("Error fetching user profile:", username, error?.message);
     throw error;
   }
-}
+});
 
 // Generate metadata for SEO
 export async function generateMetadata({ params }) {

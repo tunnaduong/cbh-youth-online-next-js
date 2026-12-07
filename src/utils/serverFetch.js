@@ -45,16 +45,21 @@ async function fetchServer(path, options = {}) {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Server fetch error: ${response.status}`, errorText);
       const snippet = (errorText || "").slice(0, 800);
-      throw new Error(
-        `HTTP ${response.status}: ${snippet}`
-      );
+      // 404s are normal (deleted posts, bots probing /wp-admin as a
+      // username): don't log them. Keep other logs short - on the Worker
+      // every logged byte costs CPU.
+      if (response.status !== 404) {
+        console.error(`Server fetch error: ${response.status} ${path}`);
+      }
+      throw new Error(`HTTP ${response.status}: ${snippet}`);
     }
 
     return await response.json();
   } catch (error) {
-    console.error("Server fetch error:", error);
+    if (!String(error?.message || "").startsWith("HTTP ")) {
+      console.error("Server fetch error:", path, error?.message);
+    }
     throw error;
   }
 }

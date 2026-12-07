@@ -2,6 +2,7 @@ import HomeLayout from "@/layouts/HomeLayout";
 import { notFound, redirect } from "next/navigation";
 import PostClient from "./PostClient";
 import { generatePostSlug } from "@/utils/slugify";
+import { cache } from "react";
 import { getServer } from "@/utils/serverFetch";
 import {
   enhanceMetadataWithURLs,
@@ -9,8 +10,9 @@ import {
   OG_IMAGE_SIZE,
 } from "@/utils/seo";
 
-// Server-side API call with authentication support
-const getPostDetailServer = async (id) => {
+// Server-side API call with authentication support. Wrapped in React
+// `cache` so generateMetadata and the page share one API call per request.
+const getPostDetailServer = cache(async (id) => {
   try {
     const data = await getServer(`/v1.0/topics/${id}`);
     return data;
@@ -18,7 +20,7 @@ const getPostDetailServer = async (id) => {
     console.error("Error fetching post detail:", error);
     throw error;
   }
-};
+});
 
 // Helper function to extract numeric ID from postId (e.g., "399873567-giveaway" -> "399873567")
 const extractNumericId = (postId) => {
@@ -107,34 +109,19 @@ export default async function PostDetail({ params }) {
 
   try {
     const numericId = extractNumericId(plainParams.postId);
-    console.log("🔍 Debug Info:");
-    console.log("Original postId:", plainParams.postId);
-    console.log("Extracted numericId:", numericId);
-    console.log("Username:", plainParams.username);
-    console.log("API URL:", process.env.NEXT_PUBLIC_API_URL);
-
     postData = await getPostDetailServer(numericId);
-    console.log("API Response:", postData);
-    console.log("🔍 Inspecting postData structure:", postData);
   } catch (error) {
-    console.error("❌ Error fetching post data:", error);
-    console.error("Post ID:", plainParams.postId);
-    console.error("Numeric ID:", extractNumericId(plainParams.postId));
-    console.error("Full params:", plainParams);
+    // Keep the log small: printing the whole post / error object cost CPU on
+    // every request in the Worker.
     console.error(
-      "Error details:",
-      error.message,
-      error.status,
-      error.response
+      "Error fetching post data:",
+      plainParams.postId,
+      error?.message
     );
-    console.error("Error config:", error.config);
     notFound();
   }
 
   if (!postData || !postData.post) {
-    console.error("❌ Post data is null or missing post:");
-    console.error("postData:", postData);
-    console.error("postData.post:", postData?.post);
     notFound();
   }
 
@@ -151,11 +138,6 @@ export default async function PostDetail({ params }) {
 
   // Check if we need to redirect to the correct URL
   if (plainParams.username !== correctUsername || plainParams.postId !== canonicalSlug) {
-    console.log("🔄 Redirecting to canonical URL:");
-    console.log("Current username:", plainParams.username);
-    console.log("Correct username:", correctUsername);
-    console.log("Current slug:", plainParams.postId);
-    console.log("Canonical slug:", canonicalSlug);
 
     const correctUrl = `/${correctUsername}/posts/${canonicalSlug}`;
     redirect(correctUrl);

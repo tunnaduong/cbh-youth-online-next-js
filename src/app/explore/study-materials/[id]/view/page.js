@@ -1,11 +1,14 @@
 import ViewMaterialClient from "./ViewMaterialClient";
-import { getStudyMaterial } from "@/app/Api";
+import { getServer } from "@/utils/serverFetch";
 
 export async function generateMetadata({ params }) {
-  const { id } = params;
+  const { id } = await params;
   try {
-    const response = await getStudyMaterial(id);
-    const material = response.data;
+    // serverFetch, not the axios client in Api.js: importing Api.js here
+    // pulled axios and every client endpoint into the Worker's server bundle.
+    const material = await getServer(
+      `/v1.0/study-materials/${encodeURIComponent(id)}`
+    );
     return {
       title: `Đang xem: ${material.title} | CBH Youth Online`,
       description: material.description,
@@ -17,6 +20,7 @@ export async function generateMetadata({ params }) {
   }
 }
 
-export default function page({ params }) {
-  return <ViewMaterialClient materialId={params.id} />;
+export default async function page({ params }) {
+  const { id } = await params;
+  return <ViewMaterialClient materialId={id} />;
 }

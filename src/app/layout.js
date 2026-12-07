@@ -3,7 +3,6 @@ import { Inter } from "next/font/google";
 import ClientProviders from "./ClientProviders";
 import GlobalConsoleMessage from "../components/GlobalConsoleMessage";
 import MediaLoadingWatcher from "../components/MediaLoadingWatcher";
-import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import GlobalAds from "@/components/ads/GlobalAds";
 import { EZOIC_ENABLED } from "@/lib/ezoic";
@@ -117,7 +116,6 @@ export default function RootLayout({ children }) {
         <GlobalConsoleMessage />
         <MediaLoadingWatcher />
         <ClientProviders>{children}</ClientProviders>
-        <Analytics />
       </body>
     </html>
   );

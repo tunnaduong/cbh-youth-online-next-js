@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import React from "react";
-import {
-  NewspaperOutline,
-  ChatboxEllipsesOutline,
-  PersonOutline,
-} from "react-ionicons";
+import NewspaperOutline from "react-ionicons/lib/NewspaperOutline";
+import ChatboxEllipsesOutline from "react-ionicons/lib/ChatboxEllipsesOutline";
+import PersonOutline from "react-ionicons/lib/PersonOutline";
 
 const ForumStats = ({ initialStats = null }) => {
   // Use only initial data from server

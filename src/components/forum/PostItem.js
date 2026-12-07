@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { useAuthContext, useTopUsersContext } from "@/contexts/Support";
 // import { router, usePage } from "@inertiajs/react"; // TODO: Replace with Next.js equivalent
-import {
-  ArrowUpOutline,
-  ArrowDownOutline,
-  Bookmark,
-  EyeOutline,
-  ChatboxOutline,
-} from "react-ionicons";
+import ArrowUpOutline from "react-ionicons/lib/ArrowUpOutline";
+import ArrowDownOutline from "react-ionicons/lib/ArrowDownOutline";
+import Bookmark from "react-ionicons/lib/Bookmark";
+import EyeOutline from "react-ionicons/lib/EyeOutline";
+import ChatboxOutline from "react-ionicons/lib/ChatboxOutline";
 import { generatePostSlug } from "@/utils/slugify";
 import UserName from "@/components/profile/UserName";
 import UserAvatar from "@/components/profile/UserAvatar";

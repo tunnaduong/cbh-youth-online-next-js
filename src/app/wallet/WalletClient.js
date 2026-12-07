@@ -15,7 +15,11 @@ const {
 
 import { message, Button, Card, Typography, Space, Divider, Empty, Spin, Popconfirm } from "antd";
 import Link from "next/link";
-import { WalletOutline, CashOutline, AddCircleOutline, HelpCircleOutline, DocumentTextOutline } from "react-ionicons";
+import WalletOutline from "react-ionicons/lib/WalletOutline";
+import CashOutline from "react-ionicons/lib/CashOutline";
+import AddCircleOutline from "react-ionicons/lib/AddCircleOutline";
+import HelpCircleOutline from "react-ionicons/lib/HelpCircleOutline";
+import DocumentTextOutline from "react-ionicons/lib/DocumentTextOutline";
 
 const { Title, Text, Paragraph } = Typography;
 

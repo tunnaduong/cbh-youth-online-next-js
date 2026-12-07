@@ -1,5 +1,5 @@
 import React from "react";
-import { Chatbubbles } from "react-ionicons";
+import Chatbubbles from "react-ionicons/lib/Chatbubbles";
 
 const SkeletonLoader = () => {
   return (

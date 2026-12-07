@@ -1,6 +1,6 @@
 "use client";
 
-import { WalletOutline } from "react-ionicons";
+import WalletOutline from "react-ionicons/lib/WalletOutline";
 
 export default function WalletBalance({ balance }) {
   if (!balance) return null;

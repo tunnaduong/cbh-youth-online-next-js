@@ -19,10 +19,33 @@ export default defineConfig({
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-04",
     domains: ["www.chuyenbienhoa.com", "chuyenbienhoa.com"],
+    // Workers Logs, so a 1102 shows its outcome (exceededCpu vs
+    // exceededMemory) and URL in the dashboard. Query strings are dropped:
+    // /auth/set-token?code=... carries login codes.
+    observability: {
+      enabled: true,
+      headSamplingRate: 0.3,
+      redactQueryString: true,
+    },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      // Plain files from public/ are served straight from the asset store
+      // without waking the Worker (every invocation counts toward its CPU and
+      // memory limits; 1102 errors). /.well-known/*, /ads.txt and /egg stay
+      // on the Worker because next.config.mjs sets headers / redirects /
+      // rewrites for them.
+      runWorkerFirst: [
+        "/*",
+        "!/_next/static/*",
+        "!/*/_next/static/*",
+        "!/images/*",
+        "!/assets/*",
+        "!/sounds/*",
+        "!/sw.js",
+        "!/favicon.ico",
+        "!/robots.txt",
+      ],
     },
     env: {
       ...responseStore.applicationWorker.env,

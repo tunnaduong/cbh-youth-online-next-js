@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "antd";
-import { AddOutline } from "react-ionicons";
+import AddOutline from "react-ionicons/lib/AddOutline";
 
 export default function MobileButton({ handleCreatePost }) {
   return (

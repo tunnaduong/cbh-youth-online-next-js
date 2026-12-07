@@ -9,7 +9,7 @@ import {
   message,
   Breadcrumb
 } from "antd";
-import { DownloadOutline } from "react-ionicons";
+import DownloadOutline from "react-ionicons/lib/DownloadOutline";
 import HomeLayout from "@/layouts/HomeLayout";
 import { getExploreSidebarItems } from "@/data/exploreFeatures";
 import { useAuthContext } from "@/contexts/Support";

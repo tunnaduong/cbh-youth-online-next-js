@@ -1,18 +1,57 @@
 "use client";
 
-import LottieModule from "lottie-react";
+import { useEffect, useState } from "react";
 
 // Normalize CJS/UMD interop in Vite/vinext where default import can be `{ default: Component }`.
-const LottieComponent =
-  typeof LottieModule === "function"
-    ? LottieModule
-    : LottieModule?.default ?? LottieModule;
+const resolveComponent = (mod) => {
+  const candidate = mod?.default ?? mod;
+  if (typeof candidate === "function") return candidate;
+  if (typeof candidate?.default === "function") return candidate.default;
+  return null;
+};
+
+let lottiePromise = null;
+let LottieComponent = null;
+
+const loadLottie = () => {
+  if (!lottiePromise) {
+    lottiePromise = import("lottie-react").then((mod) => {
+      LottieComponent = resolveComponent(mod);
+      return LottieComponent;
+    });
+  }
+  return lottiePromise;
+};
 
 /**
- * Wrapper around `lottie-react` that safely resolves the component across
- * Next.js (Webpack) and Vite/vinext (Rollup/Rolldown) module interop.
+ * Wrapper around `lottie-react`, loaded only in the browser.
+ *
+ * lottie-web needs `document` and cannot draw on the server anyway, so the
+ * ~330 KB library is imported lazily after mount. A static import put it in
+ * the Cloudflare Worker's SSR bundle (parsed on every cold start) and in the
+ * first client chunk of every page that shows an animation.
+ *
+ * Until it loads, an empty box with the same `className` / `style` keeps the
+ * layout in place.
  */
-export default function Lottie(props) {
-  if (typeof LottieComponent !== "function") return null;
-  return <LottieComponent {...props} />;
+export default function Lottie({ className, style, ...props }) {
+  const [Component, setComponent] = useState(() => LottieComponent);
+
+  useEffect(() => {
+    if (Component) return;
+    let alive = true;
+    loadLottie()
+      .then((C) => {
+        if (alive && C) setComponent(() => C);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [Component]);
+
+  if (!Component) {
+    return <div className={className} style={style} aria-hidden="true" />;
+  }
+  return <Component className={className} style={style} {...props} />;
 }

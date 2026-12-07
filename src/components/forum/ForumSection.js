@@ -1,6 +1,6 @@
 "use client";
 
-import { Chatbubbles } from "react-ionicons";
+import Chatbubbles from "react-ionicons/lib/Chatbubbles";
 import { moment } from "@/utils/momentConfig";
 import Link from "next/link";
 import { generatePostSlug } from "@/utils/slugify";

@@ -5,7 +5,7 @@ import HomeLayout from "@/layouts/HomeLayout";
 import Link from "next/link";
 import { getForumCategories } from "@/app/Api";
 import { useForumData } from "@/contexts/ForumDataContext";
-import { Chatbubbles } from "react-ionicons";
+import Chatbubbles from "react-ionicons/lib/Chatbubbles";
 import Badges from "@/components/ui/Badges";
 import { notFound } from "next/navigation";
 import SkeletonLoader from "./skeletonLoader";

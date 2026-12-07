@@ -19,11 +19,9 @@ import {
 import CustomInput from "@/components/ui/input";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import {
-  SearchOutline,
-  ReloadOutline,
-  PersonOutline,
-} from "react-ionicons";
+import SearchOutline from "react-ionicons/lib/SearchOutline";
+import ReloadOutline from "react-ionicons/lib/ReloadOutline";
+import PersonOutline from "react-ionicons/lib/PersonOutline";
 import HomeLayout from "@/layouts/HomeLayout";
 import { getExploreSidebarItems } from "@/data/exploreFeatures";
 import axios from "axios";

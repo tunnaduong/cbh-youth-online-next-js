@@ -8,7 +8,11 @@ import { getWalletBalance, requestWithdrawal } from "@/app/Api";
 import { message, Button, Card, Typography, Space, Form, Divider, Breadcrumb, InputNumber } from "antd";
 import CustomInput from "@/components/ui/input";
 import Link from "next/link";
-import { WalletOutline, CashOutline, AddCircleOutline, HelpCircleOutline, DocumentTextOutline } from "react-ionicons";
+import WalletOutline from "react-ionicons/lib/WalletOutline";
+import CashOutline from "react-ionicons/lib/CashOutline";
+import AddCircleOutline from "react-ionicons/lib/AddCircleOutline";
+import HelpCircleOutline from "react-ionicons/lib/HelpCircleOutline";
+import DocumentTextOutline from "react-ionicons/lib/DocumentTextOutline";
 
 const { Title, Text, Paragraph } = Typography;
 

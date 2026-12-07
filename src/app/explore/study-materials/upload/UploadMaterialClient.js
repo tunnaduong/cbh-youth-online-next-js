@@ -18,7 +18,7 @@ import {
   message,
   Breadcrumb, Row, Col
 } from "antd";
-import { CloudUploadOutline } from "react-ionicons";
+import CloudUploadOutline from "react-ionicons/lib/CloudUploadOutline";
 import { getExploreSidebarItems } from "@/data/exploreFeatures";
 import { useAuthContext } from "@/contexts/Support";
 import { createStudyMaterial, uploadFile, getStudyMaterialCategories } from "@/app/Api";

@@ -25,18 +25,16 @@ import {
   Input,
   Modal,
 } from "antd";
-import {
-  DownloadOutline,
-  EyeOutline,
-  Star,
-  PersonOutline,
-  TimeOutline,
-  WalletOutline,
-  ChatbubbleEllipsesOutline,
-  DocumentOutline,
-  DocumentTextOutline,
-  ChevronBackOutline,
-} from "react-ionicons";
+import DownloadOutline from "react-ionicons/lib/DownloadOutline";
+import EyeOutline from "react-ionicons/lib/EyeOutline";
+import Star from "react-ionicons/lib/Star";
+import PersonOutline from "react-ionicons/lib/PersonOutline";
+import TimeOutline from "react-ionicons/lib/TimeOutline";
+import WalletOutline from "react-ionicons/lib/WalletOutline";
+import ChatbubbleEllipsesOutline from "react-ionicons/lib/ChatbubbleEllipsesOutline";
+import DocumentOutline from "react-ionicons/lib/DocumentOutline";
+import DocumentTextOutline from "react-ionicons/lib/DocumentTextOutline";
+import ChevronBackOutline from "react-ionicons/lib/ChevronBackOutline";
 import { getExploreSidebarItems } from "@/data/exploreFeatures";
 import { useAuthContext, useTopUsersContext, useChatContext } from "@/contexts/Support";
 import {

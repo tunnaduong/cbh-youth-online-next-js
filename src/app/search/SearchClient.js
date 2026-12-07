@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { search, getSearchSuggestions } from "../Api";
 import HomeLayout from "@/layouts/HomeLayout";
-import { PersonOutline } from "react-ionicons";
+import PersonOutline from "react-ionicons/lib/PersonOutline";
 import Link from "next/link";
 import { generatePostSlug } from "@/utils/slugify";
 import AvatarFrameWrap from "@/components/profile/AvatarFrameWrap";
