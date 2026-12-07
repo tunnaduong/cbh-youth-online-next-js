@@ -377,10 +377,12 @@ const StoryContent = ({ story, isActive, isPaused, onNext, isMuted }) => {
 
   return (
     <img
+      // NEXT_PUBLIC_API_URL is inlined at build time; `process` itself does
+      // not exist in the browser, so never guard on `typeof process` here.
       src={
-        (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+        story.media_url
           ? process.env.NEXT_PUBLIC_API_URL + story.media_url
-          : story.media_url) || "/placeholder.svg"
+          : "/placeholder.svg"
       }
       alt="Story content"
       // Fill the frame and let object-contain do the letterboxing, so the
