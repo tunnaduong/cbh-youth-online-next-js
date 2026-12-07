@@ -35,10 +35,16 @@ const loadLottie = () => {
  * layout in place.
  */
 export default function Lottie({ className, style, ...props }) {
-  const [Component, setComponent] = useState(() => LottieComponent);
+  // Always start empty (like the server render) so hydration matches even
+  // when the library was already loaded by another animation on the page.
+  const [Component, setComponent] = useState(null);
 
   useEffect(() => {
     if (Component) return;
+    if (LottieComponent) {
+      setComponent(() => LottieComponent);
+      return;
+    }
     let alive = true;
     loadLottie()
       .then((C) => {
