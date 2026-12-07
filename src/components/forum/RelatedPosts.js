@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef, Fragment } from "react";
+import { useEffect, useState, Fragment } from "react";
 import Link from "next/link";
 import { Eye, FileText, MessageSquare, Sparkles } from "lucide-react";
 import { getRelatedPosts } from "@/app/Api";
 import { generatePostUrl } from "@/utils/slugify";
 import UserName from "@/components/profile/UserName";
 import { isInApp } from "@/utils/appMode";
+import ManagedNativeSlot from "@/components/ads/ManagedNativeSlot";
 
 const SMARTLINK_URL =
   "https://www.profitableratecpmnetwork.com/f7kk39xjy?key=f33af904ae5ae82d5956b5aeb20ed607";
@@ -44,87 +45,25 @@ const SPONSORED_ITEMS = [
   },
 ];
 
-// Component nhúng script Native Banner chuẩn trong iframe biệt lập
+// "Gợi ý dành cho bạn" box at the bottom of related posts. Its creatives are
+// managed in /admin/ads under the `related-posts-native` placement.
 function InlineNativeAdFrame() {
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    if (isInApp() || !containerRef.current) return;
-    const container = containerRef.current;
-    container.innerHTML = "";
-
-    const iframe = document.createElement("iframe");
-    iframe.style.width = "100%";
-    iframe.style.height = "190px";
-    iframe.style.border = "none";
-    iframe.style.overflow = "hidden";
-    iframe.scrolling = "no";
-    iframe.loading = "lazy";
-
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 0;
-      background: transparent;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-  </style>
-</head>
-<body>
-  <div id="container-d75e1be3578406d08612b5cc3623fa29"></div>
-  <script async="async" data-cfasync="false" src="https://pl32171519.profitableratecpmnetwork.com/d75e1be3578406d08612b5cc3623fa29/invoke.js"></script>
-  <script>
-    function checkHeight() {
-      var h = document.body.scrollHeight;
-      if (h > 50 && window.frameElement) {
-        window.frameElement.style.height = h + 'px';
-      }
-    }
-    window.addEventListener('load', checkHeight);
-    setInterval(checkHeight, 1000);
-  </script>
-</body>
-</html>`;
-
-    container.appendChild(iframe);
-    try {
-      const doc = iframe.contentWindow || iframe.contentDocument;
-      if (doc.document) {
-        doc.document.open();
-        doc.document.write(html);
-        doc.document.close();
-      } else {
-        doc.open();
-        doc.write(html);
-        doc.close();
-      }
-    } catch {
-      iframe.srcdoc = html;
-    }
-  }, []);
-
-  if (isInApp()) return null;
-
   return (
-    <div className="pt-3 border-t border-gray-100 dark:border-neutral-600 mt-3">
-      <div className="flex items-center justify-between mb-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
-          <Sparkles className="h-3.5 w-3.5 text-primary-500" />
-          Gợi ý dành cho bạn
-        </span>
-        <span className="text-[11px] font-medium text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-          Quảng cáo
-        </span>
-      </div>
-      <div ref={containerRef} className="w-full min-h-[160px] flex justify-center" />
-    </div>
+    <ManagedNativeSlot
+      placement="related-posts-native"
+      className="pt-3 border-t border-gray-100 dark:border-neutral-600 mt-3"
+      header={
+        <div className="flex items-center justify-between mb-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-400">
+            <Sparkles className="h-3.5 w-3.5 text-primary-500" />
+            Gợi ý dành cho bạn
+          </span>
+          <span className="text-[11px] font-medium text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
+            Quảng cáo
+          </span>
+        </div>
+      }
+    />
   );
 }
 

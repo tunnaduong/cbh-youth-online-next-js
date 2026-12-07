@@ -18,7 +18,18 @@ const PLACEMENTS = {
   "post-bottom": "Dưới bài viết, trên bình luận",
   "feed-inline": "Xen giữa bảng tin (web)",
   "instant-message": "Instant Message (toàn trang, trong <body>)",
+  "post-sponsored": "Nội dung được tài trợ (dưới bài viết, xen bảng tin)",
+  "related-posts-native": "Gợi ý dành cho bạn (trong Bài viết liên quan)",
 };
+
+// Native-ad boxes: the creative is usually an ad-network HTML/script.
+const HTML_DEFAULT_PLACEMENTS = [
+  "mobile-feed-inline",
+  "mobile-post-comments",
+  "instant-message",
+  "post-sponsored",
+  "related-posts-native",
+];
 
 const PLACEMENT_COLORS = {
   "mobile-home-header": "blue",
@@ -28,6 +39,8 @@ const PLACEMENT_COLORS = {
   "post-bottom": "gold",
   "feed-inline": "purple",
   "instant-message": "magenta",
+  "post-sponsored": "volcano",
+  "related-posts-native": "lime",
 };
 
 const unwrap = (res) => res?.data ?? res;
@@ -79,12 +92,7 @@ export default function AdminAdsPage() {
     const defaultPlacement = placementFilter !== "all" ? placementFilter : "mobile-home-header";
     form.setFieldsValue({
       placement: defaultPlacement,
-      creative_type:
-        defaultPlacement === "mobile-feed-inline" ||
-        defaultPlacement === "mobile-post-comments" ||
-        defaultPlacement === "instant-message"
-          ? "html"
-          : "image",
+      creative_type: HTML_DEFAULT_PLACEMENTS.includes(defaultPlacement) ? "html" : "image",
       is_active: true,
       priority: 10,
       range: [null, null],
@@ -242,7 +250,9 @@ export default function AdminAdsPage() {
       <p className="mb-3 text-gray-500 text-sm">
         Quảng cáo đang bật hỗ trợ cả <strong>ảnh banner</strong> lẫn <strong>mã HTML/Script (Adsterra…)</strong>. Nếu
         bật <strong>từ 2 quảng cáo trở lên</strong> cùng một vị trí, hệ thống sẽ tự động hiển thị dạng{" "}
-        <strong>carousel slider</strong> theo thứ tự độ ưu tiên từ cao xuống thấp.
+        <strong>carousel slider</strong> theo thứ tự độ ưu tiên từ cao xuống thấp. Riêng hai ô{" "}
+        <strong>Nội dung được tài trợ</strong> và <strong>Gợi ý dành cho bạn</strong> xếp các quảng cáo đang bật
+        chồng lên nhau; tắt hết thì ô đó bị ẩn.
       </p>
 
       <div className="mb-4 overflow-x-auto pb-1">
@@ -299,7 +309,9 @@ export default function AdminAdsPage() {
               extra={
                 watchedPlacement === "instant-message"
                   ? "Dán nguyên đoạn <script> / HTML của Adsterra (Social Bar / Instant Message) hoặc mạng quảng cáo. Mã sẽ được chèn trực tiếp vào thẻ <body> trên mọi trang công khai."
-                  : "Dán nguyên đoạn <script> / <div> của Adsterra hoặc mạng quảng cáo. Trên app mobile, mã sẽ tự render khi người dùng cuộn tới vị trí quảng cáo."
+                  : watchedPlacement === "post-sponsored" || watchedPlacement === "related-posts-native"
+                    ? "Dán nguyên đoạn <div> + <script> của Native Banner (Adsterra…). Mã chạy trong khung riêng, tự giãn theo chiều cao quảng cáo; tiêu đề ô quảng cáo giữ nguyên."
+                    : "Dán nguyên đoạn <script> / <div> của Adsterra hoặc mạng quảng cáo. Trên app mobile, mã sẽ tự render khi người dùng cuộn tới vị trí quảng cáo."
               }
             >
               <Input.TextArea
