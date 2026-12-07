@@ -19,13 +19,6 @@ const nextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "antd", "react-icons"],
-    // The share-card routes read the fonts and the logo from disk.
-    outputFileTracingIncludes: {
-      "/api/og/**/*": [
-        "./src/assets/fonts/**/*",
-        "./public/images/logo.png",
-      ],
-    },
   },
   modularizeImports: {
     "react-ionicons": {

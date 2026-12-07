@@ -43,14 +43,20 @@ export function enhanceMetadataWithURLs(metadata, path) {
 
 
 
+const ogApiURL = (
+  process.env.NEXT_PUBLIC_API_URL || "https://api.chuyenbienhoa.com"
+).replace(/\/+$/, "");
+
 /**
- * Absolute URL of a generated share card (see src/app/api/og).
- * @param {string} path - e.g. "/post/123", "/profile/tunna"
+ * Absolute URL of a share card (1200x630 JPEG). The cards are drawn by the
+ * API (`/v1.0/og/*`, OgImageService): rendering them here ran out of the
+ * Cloudflare Workers CPU limit and sent empty images.
+ * @param {string} path - e.g. "/post/123", "/profile/tunna", "/page"
  * @param {Record<string,string>} [query] - for /page
  */
 export function getOgImageURL(path, query) {
   const qs = query ? `?${new URLSearchParams(query).toString()}` : "";
-  return `${siteURL}/api/og${path}${qs}`;
+  return `${ogApiURL}/v1.0/og${path}${qs}`;
 }
 
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
