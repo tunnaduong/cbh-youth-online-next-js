@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallContext } from "@/contexts/Support";
+import { useCallContext, useAuthContext } from "@/contexts/Support";
 import { Phone, PhoneMissed, Video } from "lucide-react";
 
 function formatSeconds(secs) {
@@ -12,8 +12,16 @@ function formatSeconds(secs) {
   return `${m}:${s}`;
 }
 
-export default function CallMessageCard({ message, conversationId, isMyself }) {
+export default function CallMessageCard({ message, conversation, conversationId, isMyself: isMyselfProp }) {
   const { startCall } = useCallContext();
+  const { currentUser } = useAuthContext();
+  // The realtime call message reaches both sides with is_myself=false, so the
+  // caller (its sender) is recognised by id too.
+  const isMyself =
+    isMyselfProp === true ||
+    (currentUser?.id != null &&
+      message?.sender?.id != null &&
+      String(message.sender.id) === String(currentUser.id));
   const meta = message?.metadata || {};
   const isVideo = meta.call_type === "video";
   const status = meta.status;
@@ -88,7 +96,9 @@ export default function CallMessageCard({ message, conversationId, isMyself }) {
       {/* Quick Callback Button */}
       {conversationId && (
         <button
-          onClick={() => startCall(conversationId, isVideo ? "video" : "audio")}
+          onClick={() =>
+            startCall(conversationId, isVideo ? "video" : "audio", conversation || null)
+          }
           className="ml-auto px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-neutral-700 dark:hover:bg-neutral-600 text-[11px] font-medium text-gray-700 dark:text-neutral-200 border border-transparent dark:border-neutral-600 flex-shrink-0 transition-colors"
         >
           Gọi lại

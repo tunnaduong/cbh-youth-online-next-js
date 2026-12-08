@@ -992,6 +992,7 @@ export default function ChatConversation({
               <div key={message.id} className="flex justify-center my-2 w-full">
                 <CallMessageCard
                   message={message}
+                  conversation={conversation}
                   conversationId={conversation?.id}
                   isMyself={message.is_myself}
                 />

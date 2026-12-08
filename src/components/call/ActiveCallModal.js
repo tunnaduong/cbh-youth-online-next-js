@@ -36,6 +36,7 @@ export default function ActiveCallModal() {
     isMuted,
     isVideoOff,
     isScreenSharing,
+    screenStream,
     isMinimized,
     callDuration,
     endCall,
@@ -51,7 +52,12 @@ export default function ActiveCallModal() {
   // remote stream or a camera-off peer would show an empty black box).
   const hasRemoteVideo =
     !!remoteStream && remoteStream.getVideoTracks().length > 0 && !remoteVideoOff;
-  const hasLocalCamera = !!localStream && localStream.getVideoTracks().length > 0;
+  const hasLocalCamera =
+    !!localStream &&
+    localStream.getVideoTracks().some((t) => t.readyState === "live");
+  // Our own preview shows what the other side sees: the screen while sharing.
+  const previewStream = isScreenSharing && screenStream ? screenStream : localStream;
+  const showLocalPreview = isScreenSharing || (hasLocalCamera && !isVideoOff);
   const canShareScreen =
     typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -63,10 +69,10 @@ export default function ActiveCallModal() {
   // one here doubled the voice. The remote <video> below stays muted.
   // Attach local media stream
   useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
+    if (localVideoRef.current && previewStream) {
+      localVideoRef.current.srcObject = previewStream;
     }
-  }, [localStream, isMinimized, callStatus]);
+  }, [previewStream, isMinimized, callStatus, showLocalPreview]);
 
   // Attach remote media stream
   useEffect(() => {
@@ -118,7 +124,7 @@ export default function ActiveCallModal() {
     return (
       <div className="fixed bottom-20 right-6 z-[99999] flex items-center gap-3 bg-gray-900/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-2xl border border-gray-700 animate-in slide-in-from-bottom-5">
         <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-neutral-800 flex items-center justify-center">
-          {isVideo && remoteStream ? (
+          {isVideo && hasRemoteVideo ? (
             <video
               ref={remoteVideoRef}
               autoPlay
@@ -261,7 +267,9 @@ export default function ActiveCallModal() {
                   </div>
                   <p className="text-sm text-neutral-400">
                     {isConnected
-                      ? "Đang tải luồng video..."
+                      ? remoteVideoOff
+                        ? `Camera của ${otherName} đang tắt`
+                        : "Đang tải luồng video..."
                       : "Đang chờ đối phương trả lời..."}
                   </p>
                 </div>
@@ -275,9 +283,9 @@ export default function ActiveCallModal() {
                     autoPlay
                     playsInline
                     muted
-                    className={`w-full h-full object-cover ${isVideoOff ? "hidden" : ""}`}
+                    className={`w-full h-full object-cover ${showLocalPreview ? "" : "hidden"}`}
                   />
-                  {isVideoOff && (
+                  {!showLocalPreview && (
                     <div className="w-full h-full flex flex-col items-center justify-center bg-neutral-800 text-neutral-400">
                       <VideoOff className="w-6 h-6" />
                       <span className="text-[10px] mt-1">Đã tắt Camera</span>
@@ -353,18 +361,20 @@ export default function ActiveCallModal() {
             )}
           </button>
 
-          {/* Toggle Video Camera Button */}
-          {isVideo && hasLocalCamera && (
+          {/* Toggle Video Camera Button (on a voice call: turns it into a video call) */}
+          {(isVideo || isConnected) && (
             <button
               onClick={toggleVideo}
               className={`p-3.5 sm:p-4 rounded-full transition-all active:scale-95 shadow-lg ${
-                isVideoOff
+                isVideo && (isVideoOff || !hasLocalCamera)
                   ? "bg-red-500/90 hover:bg-red-600 text-white"
                   : "bg-white/15 hover:bg-white/25 text-white"
               }`}
-              title={isVideoOff ? "Bật Camera" : "Tắt Camera"}
+              title={
+                !isVideo ? "Bật video" : isVideoOff || !hasLocalCamera ? "Bật Camera" : "Tắt Camera"
+              }
             >
-              {isVideoOff ? (
+              {isVideo && (isVideoOff || !hasLocalCamera) ? (
                 <VideoOff className="w-6 h-6" />
               ) : (
                 <VideoIcon className="w-6 h-6" />
@@ -384,7 +394,7 @@ export default function ActiveCallModal() {
           )}
 
           {/* Screen Share Button (desktop browsers only) */}
-          {isVideo && isConnected && canShareScreen && hasLocalCamera && (
+          {isConnected && canShareScreen && (
             <button
               onClick={toggleScreenShare}
               className={`p-3.5 sm:p-4 rounded-full transition-all active:scale-95 shadow-lg ${

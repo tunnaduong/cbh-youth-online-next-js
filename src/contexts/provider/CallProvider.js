@@ -82,6 +82,52 @@ function serializeSdp(desc) {
   };
 }
 
+// Diagnostics for "video does not arrive": add ?debugCall=1 to the URL once
+// (remembered for the tab) and the console logs the video path every 2 s.
+let lastVideoStatsLog = 0;
+function callDebugEnabled() {
+  try {
+    if (/[?&]debugCall=1/.test(window.location.search)) {
+      sessionStorage.setItem("cbh_debug_call", "1");
+    }
+    return sessionStorage.getItem("cbh_debug_call") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function logVideoStats(pc, stats) {
+  if (typeof window === "undefined" || Date.now() - lastVideoStatsLog < 2000) return;
+  if (!callDebugEnabled()) return;
+  lastVideoStatsLog = Date.now();
+  const all = [];
+  stats.forEach((r) => all.push(r));
+  const byId = {};
+  all.forEach((r) => (byId[r.id] = r));
+  const codecOf = (r) => (r?.codecId && byId[r.codecId]?.mimeType) || null;
+  const out = all.find((r) => r.type === "outbound-rtp" && (r.kind || r.mediaType) === "video");
+  const inn = all.find((r) => r.type === "inbound-rtp" && (r.kind || r.mediaType) === "video");
+  const pair = all.find((r) => r.type === "candidate-pair" && r.nominated && r.state === "succeeded");
+  const mLines = (sdp) =>
+    (sdp || "")
+      .split("m=")
+      .slice(1)
+      .map((b) => {
+        const [kind, port] = b.split(" ");
+        const dir = (b.match(/a=(sendrecv|sendonly|recvonly|inactive)/) || [])[1] || "sendrecv";
+        return `${kind}:${port === "0" ? "rejected" : dir}`;
+      });
+  console.log("[CallStats]", {
+    connection: pc.connectionState,
+    signaling: pc.signalingState,
+    local: mLines(pc.localDescription?.sdp),
+    remote: mLines(pc.remoteDescription?.sdp),
+    videoOut: out && { codec: codecOf(out), frames: out.framesEncoded, bytes: out.bytesSent, limit: out.qualityLimitationReason },
+    videoIn: inn && { codec: codecOf(inn), decoded: inn.framesDecoded, received: inn.framesReceived, bytes: inn.bytesReceived },
+    route: pair && `${byId[pair.localCandidateId]?.candidateType} -> ${byId[pair.remoteCandidateId]?.candidateType}`,
+  });
+}
+
 function serializeCandidate(cand) {
   if (!cand) return null;
   const inner =
@@ -108,6 +154,8 @@ export const CallProvider = ({ children }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  // The shared screen, for our own preview while sharing.
+  const [screenStream, setScreenStream] = useState(null);
   const [isMinimized, setIsMinimized] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
 
@@ -176,6 +224,16 @@ export const CallProvider = ({ children }) => {
   const [canSwitchCamera, setCanSwitchCamera] = useState(false);
   // Camera denied/missing on a video call: we receive video but send none.
   const cameraUnavailableRef = useRef(false);
+  // Renegotiation (camera turned on mid-call, voice -> video, screen share
+  // without a camera, ICE restarts from the app): offers/answers are
+  // de-duplicated by their SDP, not per call, so every new exchange is applied.
+  const lastRemoteOfferSdpRef = useRef(null);
+  const lastRemoteAnswerSdpRef = useRef(null);
+  const needsNegotiationRef = useRef(false);
+  const negotiateRef = useRef(null);
+  // Newest video_state applied (socket + poll + pinned re-sends arrive out of order).
+  const lastVideoStateSeqRef = useRef(0);
+  const videoStateAnnouncedRef = useRef(false);
 
   // Update refs on state changes
   useEffect(() => {
@@ -471,6 +529,12 @@ export const CallProvider = ({ children }) => {
       screenTrackRef.current = null;
     }
     cameraUnavailableRef.current = false;
+    lastRemoteOfferSdpRef.current = null;
+    lastRemoteAnswerSdpRef.current = null;
+    needsNegotiationRef.current = false;
+    lastVideoStateSeqRef.current = 0;
+    videoStateAnnouncedRef.current = false;
+    setScreenStream(null);
     pendingOfferRef.current = null;
     offerCreatedForCallRef.current = null;
     answerProcessedForCallRef.current = null;
@@ -577,6 +641,12 @@ export const CallProvider = ({ children }) => {
       }
     };
 
+    pc.onsignalingstatechange = () => {
+      if (pc.signalingState === "stable" && needsNegotiationRef.current) {
+        negotiateRef.current?.();
+      }
+    };
+
     pc.onconnectionstatechange = () => {
       console.log("[WebRTC] connectionState changed:", pc.connectionState);
       if (pc.connectionState === "connected") {
@@ -585,10 +655,21 @@ export const CallProvider = ({ children }) => {
         webrtcAudioReceivingRef.current = true;
         stopAllSounds();
         playConnectedTone();
-        // No camera: tell the peer to show our avatar instead of an empty frame.
-        if (cameraUnavailableRef.current && activeCallRef.current?.id) {
+        // Tell the peer our camera state once the media path is up (no camera:
+        // show our avatar; camera on: never keep an old "camera off").
+        if (
+          !videoStateAnnouncedRef.current &&
+          callTypeRef.current === "video" &&
+          activeCallRef.current?.id
+        ) {
+          videoStateAnnouncedRef.current = true;
+          const cam = localStreamRef.current?.getVideoTracks()[0];
           sendCallSignalApi(activeCallRef.current.id, "video_state", {
-            enabled: false,
+            enabled:
+              !cameraUnavailableRef.current &&
+              !!cam &&
+              cam.readyState === "live" &&
+              cam.enabled,
           }).catch(() => {});
         }
       } else if (pc.connectionState === "failed") {
@@ -664,6 +745,7 @@ export const CallProvider = ({ children }) => {
                 currentBytes += report.bytesReceived || 0;
               }
             });
+            logVideoStats(curPc, stats);
             const flowing = currentBytes > lastInboundBytesRef.current;
             lastInboundBytesRef.current = currentBytes;
             applyTransportState(flowing);
@@ -775,14 +857,23 @@ export const CallProvider = ({ children }) => {
     [acquireMedia]
   );
 
-  // AV1 is software-decoded on many phones and stutters; offer VP8/VP9/H.264 only.
+  // AV1 is software-decoded on many phones and stutters; offer VP8/VP9/H.264.
+  // Only the offerer sets preferences, and only to codecs this browser can both
+  // send and receive (otherwise setCodecPreferences throws or the answer can
+  // end up rejecting the video m-line).
   const preferCodecs = useCallback((pc) => {
     try {
-      const caps = RTCRtpSender.getCapabilities?.("video");
-      if (!caps?.codecs) return;
-      const codecs = caps.codecs.filter(
-        (c) => String(c.mimeType).toLowerCase() !== "video/av1"
+      const send = RTCRtpSender.getCapabilities?.("video")?.codecs || [];
+      const recv = RTCRtpReceiver.getCapabilities?.("video")?.codecs || [];
+      if (!send.length || !recv.length) return;
+      const key = (c) =>
+        `${String(c.mimeType).toLowerCase()}|${c.clockRate}|${c.sdpFmtpLine || ""}`;
+      const sendKeys = new Set(send.map(key));
+      const codecs = recv.filter(
+        (c) =>
+          sendKeys.has(key(c)) && String(c.mimeType).toLowerCase() !== "video/av1"
       );
+      if (!codecs.some((c) => String(c.mimeType).toLowerCase() === "video/vp8")) return;
       pc.getTransceivers().forEach((t) => {
         const kind = t.sender?.track?.kind || t.receiver?.track?.kind;
         if (kind === "video" && typeof t.setCodecPreferences === "function") {
@@ -792,7 +883,9 @@ export const CallProvider = ({ children }) => {
     } catch {}
   }, []);
 
-  const attachLocalTracksOrTransceivers = useCallback((pc, stream, type) => {
+  // isOfferer=false on the answering side: the offer creates its m-lines, and
+  // receive-only transceivers added beforehand would dangle as extra m-lines.
+  const attachLocalTracksOrTransceivers = useCallback((pc, stream, type, isOfferer = true) => {
     if (stream && stream.getTracks().length > 0) {
       const existingTracks = pc
         .getSenders()
@@ -813,14 +906,21 @@ export const CallProvider = ({ children }) => {
           }
         });
       } catch {}
-    } else {
-      try {
-        pc.addTransceiver("audio", { direction: "recvonly" });
-        if (type === "video") {
-          pc.addTransceiver("video", { direction: "recvonly" });
-        }
-      } catch {}
     }
+    if (!isOfferer) return;
+    // Every kind the call needs gets an m-line even without a local track (mic
+    // or camera missing): without a video m-line we could not RECEIVE video.
+    const kinds = type === "video" ? ["audio", "video"] : ["audio"];
+    kinds.forEach((kind) => {
+      const has = pc
+        .getTransceivers()
+        .some((t) => (t.sender?.track?.kind || t.receiver?.track?.kind) === kind);
+      if (!has) {
+        try {
+          pc.addTransceiver(kind, { direction: "recvonly" });
+        } catch {}
+      }
+    });
     preferCodecs(pc);
   }, [preferCodecs]);
 
@@ -850,6 +950,29 @@ export const CallProvider = ({ children }) => {
       }
     }
   }, []);
+
+  /** New offer from our side (camera added mid-call); waits for a stable state. */
+  const negotiate = useCallback(async () => {
+    const pc = peerConnectionRef.current;
+    const cid = activeCallRef.current?.id;
+    if (!pc || !cid) return;
+    if (pc.signalingState !== "stable") {
+      needsNegotiationRef.current = true;
+      return;
+    }
+    needsNegotiationRef.current = false;
+    try {
+      preferCodecs(pc);
+      const offer = await pc.createOffer();
+      offer.sdp = enhanceSdpOpus(offer.sdp);
+      await pc.setLocalDescription(offer);
+      limitVideoBitrate(pc);
+      await sendCallSignalApi(cid, "offer", serializeSdp(pc.localDescription));
+    } catch (err) {
+      console.warn("[WebRTC] renegotiation failed:", err?.message);
+    }
+  }, [preferCodecs, limitVideoBitrate]);
+  negotiateRef.current = negotiate;
 
   const startOutgoingRingingPhase = useCallback(() => {
     clearConnectingTimeout();
@@ -947,8 +1070,9 @@ export const CallProvider = ({ children }) => {
       setCallStatus("calling");
 
       try {
-        const { effectiveType } = await acquireMediaWithFallback(type);
-        type = effectiveType;
+        // Stays the requested type even without a camera/mic: we still receive
+        // the other side's video and can turn our camera on later.
+        await acquireMediaWithFallback(type);
 
         // 10s connection timeout: If callee does not acknowledge ringing within 10s
         clearConnectingTimeout();
@@ -1028,7 +1152,7 @@ export const CallProvider = ({ children }) => {
       // 2. Create peer connection & attach tracks BEFORE calling answerCallApi
       // so we are ready the exact millisecond Caller sends the SDP offer!
       const pc = createPeerConnection(current.id);
-      attachLocalTracksOrTransceivers(pc, stream, effectiveType);
+      attachLocalTracksOrTransceivers(pc, stream, effectiveType, false);
 
       callStatusRef.current = "connected";
       setCallStatus("connected");
@@ -1039,6 +1163,7 @@ export const CallProvider = ({ children }) => {
         const earlyOffer = pendingOfferRef.current;
         pendingOfferRef.current = null;
         offerProcessedForCallRef.current = String(current.id);
+        lastRemoteOfferSdpRef.current = earlyOffer?.sdp || null;
         await pc.setRemoteDescription(new RTCSessionDescription(earlyOffer));
         await drainIceCandidates(pc);
         const answer = await pc.createAnswer({
@@ -1131,21 +1256,123 @@ export const CallProvider = ({ children }) => {
     }
   }, []);
 
-  /**
-   * Toggle camera video on/off.
-   */
-  const toggleVideo = useCallback(() => {
-    if (!localStreamRef.current) return;
-    const videoTrack = localStreamRef.current.getVideoTracks()[0];
-    if (videoTrack) {
-      videoTrack.enabled = !videoTrack.enabled;
-      setIsVideoOff(!videoTrack.enabled);
-      const cid = activeCallRef.current?.id;
-      if (cid) {
-        sendCallSignalApi(cid, "video_state", { enabled: videoTrack.enabled }).catch(() => {});
+  /** A voice call becomes a video call (camera or screen added): tell the peer. */
+  const markCallAsVideo = useCallback(() => {
+    if (callTypeRef.current === "video") return;
+    callTypeRef.current = "video";
+    setCallType("video");
+    const cur = activeCallRef.current;
+    if (cur) {
+      const updated = { ...cur, type: "video" };
+      activeCallRef.current = updated;
+      setActiveCall(updated);
+      if (cur.id) {
+        sendCallSignalApi(cur.id, "call_type", { type: "video" }).catch(() => {});
       }
     }
   }, []);
+
+  /** Puts a new video track on the call (re-using a receive-only m-line) and renegotiates. */
+  const sendNewVideoTrack = useCallback(
+    async (track, stream) => {
+      const pc = peerConnectionRef.current;
+      if (!pc) return;
+      const free = pc
+        .getTransceivers()
+        .find(
+          (t) =>
+            !t.stopped &&
+            !t.sender?.track &&
+            t.receiver?.track?.kind === "video" &&
+            t.direction !== "stopped"
+        );
+      if (free) {
+        await free.sender.replaceTrack(track);
+        try {
+          free.direction = "sendrecv";
+        } catch {}
+        try {
+          if (stream) free.sender.setStreams?.(stream);
+        } catch {}
+      } else {
+        pc.addTrack(track, stream || new MediaStream([track]));
+      }
+      await negotiate();
+    },
+    [negotiate]
+  );
+
+  /** Opens the camera mid-call (voice -> video, or the camera failed at the start). */
+  const enableCamera = useCallback(async () => {
+    let camStream;
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+      });
+    } catch (err) {
+      console.warn("[WebRTC] camera failed:", err?.name, err?.message);
+      antdMessage.info(
+        err?.name === "NotAllowedError"
+          ? "Trình duyệt đang chặn camera. Hãy cho phép camera cho trang này rồi thử lại."
+          : err?.name === "NotReadableError"
+          ? "Camera đang được ứng dụng khác sử dụng."
+          : "Không mở được camera."
+      );
+      return false;
+    }
+    const track = camStream.getVideoTracks()[0];
+    if (!track) return false;
+    const local = localStreamRef.current || new MediaStream();
+    local.getVideoTracks().forEach((t) => {
+      if (t.readyState === "ended") local.removeTrack(t);
+    });
+    local.addTrack(track);
+    localStreamRef.current = local;
+    setLocalStream(new MediaStream(local.getTracks()));
+    cameraFacingRef.current = "user";
+    cameraUnavailableRef.current = false;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((devs) =>
+        setCanSwitchCamera(devs.filter((d) => d.kind === "videoinput").length > 1)
+      )
+      .catch(() => {});
+    // While sharing the screen the camera waits; it goes on air when sharing stops.
+    if (screenTrackRef.current) {
+      originalVideoTrackRef.current = track;
+    } else {
+      await sendNewVideoTrack(track, local);
+    }
+    return true;
+  }, [sendNewVideoTrack]);
+
+  /**
+   * Toggle camera video on/off (turns a voice call into a video call).
+   */
+  const toggleVideo = useCallback(async () => {
+    const cid = activeCallRef.current?.id;
+    const camTrack = screenTrackRef.current
+      ? originalVideoTrackRef.current
+      : localStreamRef.current?.getVideoTracks()[0];
+    if (!camTrack || camTrack.readyState === "ended") {
+      markCallAsVideo();
+      const ok = await enableCamera();
+      if (ok) {
+        setIsVideoOff(false);
+        if (cid && !screenTrackRef.current) {
+          sendCallSignalApi(cid, "video_state", { enabled: true }).catch(() => {});
+        }
+      }
+      return;
+    }
+    camTrack.enabled = !camTrack.enabled;
+    setIsVideoOff(!camTrack.enabled);
+    // While sharing, the peer sees the screen: the camera state counts again after.
+    if (cid && !screenTrackRef.current) {
+      sendCallSignalApi(cid, "video_state", { enabled: camTrack.enabled }).catch(() => {});
+    }
+  }, [markCallAsVideo, enableCamera]);
 
   /**
    * Toggle screen sharing.
@@ -1160,13 +1387,21 @@ export const CallProvider = ({ children }) => {
         screenTrack.stop(); // turns the browser's "sharing" indicator off
       } catch {}
     }
+    const camera = originalVideoTrackRef.current;
     const sender = pc?.getSenders().find((s) => s.track === screenTrack);
     if (sender) {
       // Back to the camera (or to nothing when the call has no camera).
-      sender.replaceTrack(originalVideoTrackRef.current || null).catch(() => {});
+      sender.replaceTrack(camera || null).catch(() => {});
     }
     originalVideoTrackRef.current = null;
     setIsScreenSharing(false);
+    setScreenStream(null);
+    const cid = activeCallRef.current?.id;
+    if (cid) {
+      sendCallSignalApi(cid, "video_state", {
+        enabled: !!camera && camera.readyState === "live" && camera.enabled,
+      }).catch(() => {});
+    }
   }, []);
 
   const toggleScreenShare = useCallback(async () => {
@@ -1185,28 +1420,36 @@ export const CallProvider = ({ children }) => {
     const sender = pc
       .getSenders()
       .find((s) => s.track && s.track.kind === "video");
-    if (!sender) {
-      // Adding a sender mid-call would need renegotiation, which calls do not do.
-      antdMessage.info("Hãy bật camera để có thể chia sẻ màn hình.");
-      return;
-    }
 
     try {
-      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+      const shared = await navigator.mediaDevices.getDisplayMedia({
         video: { cursor: "always" },
         audio: false,
       });
-      const screenTrack = screenStream.getVideoTracks()[0];
-      originalVideoTrackRef.current = sender.track;
-      await sender.replaceTrack(screenTrack);
+      const screenTrack = shared.getVideoTracks()[0];
+      if (sender) {
+        originalVideoTrackRef.current = sender.track;
+        await sender.replaceTrack(screenTrack);
+      } else {
+        // No camera on the call (voice call, or camera failed): add the
+        // screen as a new video track and renegotiate.
+        originalVideoTrackRef.current = null;
+        markCallAsVideo();
+        await sendNewVideoTrack(screenTrack, localStreamRef.current);
+      }
       screenTrackRef.current = screenTrack;
       // The browser's own "Stop sharing" button ends the track.
       screenTrack.onended = () => stopScreenShare();
       setIsScreenSharing(true);
+      setScreenStream(new MediaStream([screenTrack]));
+      const cid = activeCallRef.current?.id;
+      if (cid) {
+        sendCallSignalApi(cid, "video_state", { enabled: true }).catch(() => {});
+      }
     } catch (err) {
       console.warn("[WebRTC] Screen share cancelled or failed:", err);
     }
-  }, [stopScreenShare]);
+  }, [stopScreenShare, markCallAsVideo, sendNewVideoTrack]);
 
   /**
    * Toggle minimizing the active call window to Picture-in-Picture.
@@ -1375,6 +1618,20 @@ export const CallProvider = ({ children }) => {
     [cleanupCall]
   );
 
+  /** The other side turned the call into a video call: switch our screen to video. */
+  const applyRemoteVideoUpgrade = useCallback(() => {
+    if (callTypeRef.current === "video") return;
+    const cur = activeCallRef.current;
+    if (!cur) return;
+    callTypeRef.current = "video";
+    setCallType("video");
+    const updated = { ...cur, type: "video" };
+    activeCallRef.current = updated;
+    setActiveCall(updated);
+    const cam = localStreamRef.current?.getVideoTracks()[0];
+    if (!cam || cam.readyState !== "live") setIsVideoOff(true);
+  }, []);
+
   /**
    * Process WebRTC signaling packets (Offer, Answer, ICE Candidates, Chunked SDP).
    */
@@ -1433,7 +1690,14 @@ export const CallProvider = ({ children }) => {
         }
 
         if (type === "video_state") {
+          const seq = Number(data?.seq || 0);
+          if (seq && seq <= lastVideoStateSeqRef.current) return;
+          if (seq) lastVideoStateSeqRef.current = seq;
           setRemoteVideoOff(payload?.enabled === false);
+          return;
+        }
+        if (type === "call_type") {
+          if (payload?.type === "video") applyRemoteVideoUpgrade();
           return;
         }
         if (type === "ringing") {
@@ -1444,7 +1708,7 @@ export const CallProvider = ({ children }) => {
           }
           return;
         } else if (type === "offer") {
-          if (offerProcessedForCallRef.current === callIdKey) {
+          if (payload?.sdp && lastRemoteOfferSdpRef.current === payload.sdp) {
             return;
           }
           console.log("[WebRTC] Received remote offer.");
@@ -1452,7 +1716,21 @@ export const CallProvider = ({ children }) => {
             pendingOfferRef.current = payload;
             return;
           }
+          if (pc.signalingState === "have-local-offer") {
+            // Both sides offered at once: the caller wins, the callee rolls
+            // back its own offer and offers again once this one is answered.
+            const amCaller =
+              String(current.caller?.id ?? current.caller_id) === String(currentUser?.id);
+            if (amCaller) return;
+            try {
+              await pc.setLocalDescription({ type: "rollback" });
+              needsNegotiationRef.current = true;
+            } catch {
+              return;
+            }
+          }
 
+          lastRemoteOfferSdpRef.current = payload?.sdp || null;
           offerProcessedForCallRef.current = callIdKey;
           await pc.setRemoteDescription(new RTCSessionDescription(payload));
           await drainIceCandidates(pc);
@@ -1471,12 +1749,13 @@ export const CallProvider = ({ children }) => {
             serializeSdp(pc.localDescription)
           );
         } else if (type === "answer") {
-          if (answerProcessedForCallRef.current === callIdKey) {
+          if (payload?.sdp && lastRemoteAnswerSdpRef.current === payload.sdp) {
             return;
           }
           if (!pc) return;
           if (pc.signalingState !== "have-local-offer") return;
 
+          lastRemoteAnswerSdpRef.current = payload?.sdp || null;
           answerProcessedForCallRef.current = callIdKey;
           console.log(
             "[WebRTC] Received remote answer. Setting remote description..."
@@ -1511,6 +1790,7 @@ export const CallProvider = ({ children }) => {
       drainIceCandidates,
       limitVideoBitrate,
       playIncomingAudioChunk,
+      applyRemoteVideoUpgrade,
     ]
   );
 
@@ -1637,6 +1917,9 @@ export const CallProvider = ({ children }) => {
         }
 
         if (remoteCall && String(remoteCall.id) === String(cur.id)) {
+          if (remoteCall.type === "video" && callStatusRef.current === "connected") {
+            applyRemoteVideoUpgrade();
+          }
           if (
             remoteCall.status === "accepted" &&
             String(remoteCall.caller?.id) === String(currentUser?.id)
@@ -1688,6 +1971,7 @@ export const CallProvider = ({ children }) => {
     handleCallAnswered,
     handleCallRejected,
     handleCallEnded,
+    applyRemoteVideoUpgrade,
   ]);
 
   const checkActiveCalls = useCallback(async () => {
@@ -1818,6 +2102,7 @@ export const CallProvider = ({ children }) => {
     isMuted,
     isVideoOff,
     isScreenSharing,
+    screenStream,
     isMinimized,
     callDuration,
     startCall,
