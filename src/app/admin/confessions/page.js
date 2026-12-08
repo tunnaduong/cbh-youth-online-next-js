@@ -79,6 +79,7 @@ function ConfessionDeviceSummary({ item }) {
   const deviceText = item?.device_info || item?.user_agent || null;
   const hasUser = Boolean(item?.user_id || item?.user);
   const profileName = item?.user?.profile?.profile_name || item?.client_meta?.auth?.profile_name;
+  const editBehavior = client?.edit_behavior;
 
   return (
     <div className="flex max-w-[260px] flex-col gap-0.5 text-xs">
@@ -107,6 +108,16 @@ function ConfessionDeviceSummary({ item }) {
         {clientId && (
           <Tag className="mr-0 font-mono text-[10px]">
             CID:{String(clientId).slice(0, 8)}
+          </Tag>
+        )}
+        {typeof editBehavior?.edit_duration_ms === "number" && (
+          <Tag className="mr-0 text-[10px]" title="Thời gian soạn thực tế">
+            ⏱{(editBehavior.edit_duration_ms / 1000).toFixed(0)}s
+          </Tag>
+        )}
+        {editBehavior?.content_paste_events > 0 && (
+          <Tag color="volcano" className="mr-0 text-[10px]" title="Số lần dán (paste) nội dung">
+            Dán x{editBehavior.content_paste_events}
           </Tag>
         )}
       </div>
@@ -408,6 +419,8 @@ function ReviewModal({
       setIncludeAlias(true);
     }
   }, [item]);
+
+  const editBehavior = item?.client_meta?.client?.edit_behavior || null;
 
   const previewText = useMemo(() => {
     if (!item) return "";
@@ -888,6 +901,39 @@ function ReviewModal({
                 <div className="break-all">
                   <span className="font-medium">Thiết bị: </span>
                   {item.device_info}
+                </div>
+              )}
+              {editBehavior && (
+                <div className="break-all">
+                  <span className="font-medium">Soạn confession: </span>
+                  {typeof editBehavior.edit_duration_ms === "number"
+                    ? `${(editBehavior.edit_duration_ms / 1000).toFixed(1)}s soạn thực tế`
+                    : "-"}
+                  {typeof editBehavior.active_typing_ms === "number"
+                    ? ` (${(editBehavior.active_typing_ms / 1000).toFixed(1)}s gõ chữ)`
+                    : ""}
+                  {typeof editBehavior.time_to_first_edit_ms === "number"
+                    ? ` · bắt đầu gõ sau ${(editBehavior.time_to_first_edit_ms / 1000).toFixed(1)}s`
+                    : ""}
+                  {typeof editBehavior.content_keystrokes === "number"
+                    ? ` · ${editBehavior.content_keystrokes} lần sửa nội dung`
+                    : ""}
+                  {editBehavior.content_paste_events
+                    ? ` · ${editBehavior.content_paste_events} lần dán (paste)`
+                    : ""}
+                  {editBehavior.idle_gaps_over_8s
+                    ? ` · ${editBehavior.idle_gaps_over_8s} lần ngừng gõ >8s`
+                    : ""}
+                  {typeof editBehavior.typing_speed_cps === "number"
+                    ? ` · ${editBehavior.typing_speed_cps} ký tự/giây`
+                    : ""}
+                  {editBehavior.category_changes ? ` · đổi chuyên mục ${editBehavior.category_changes} lần` : ""}
+                  {editBehavior.agreement_changes
+                    ? ` · đổi lựa chọn đồng ý ${editBehavior.agreement_changes} lần`
+                    : ""}
+                  {editBehavior.app_background_events
+                    ? ` · rời app ${editBehavior.app_background_events} lần khi soạn`
+                    : ""}
                 </div>
               )}
               {item.client_meta?.client?.webgl?.unmasked_renderer && (
