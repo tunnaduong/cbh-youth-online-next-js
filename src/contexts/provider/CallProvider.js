@@ -151,6 +151,10 @@ export const CallProvider = ({ children }) => {
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [remoteVideoOff, setRemoteVideoOff] = useState(false);
+  // Frames are really arriving (track unmuted + framesDecoded growing). This,
+  // not the video_state signal, decides whether the remote video is drawn.
+  const [remoteVideoActive, setRemoteVideoActive] = useState(false);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
@@ -221,6 +225,13 @@ export const CallProvider = ({ children }) => {
   const originalVideoTrackRef = useRef(null);
   const screenTrackRef = useRef(null);
   const cameraFacingRef = useRef("user");
+  const currentUserIdRef = useRef(null);
+  currentUserIdRef.current = currentUser?.id ?? null;
+  const lastFramesDecodedRef = useRef(0);
+  const lastFramesChangeAtRef = useRef(0);
+  const remoteVideoActiveRef = useRef(false);
+  const iceRestartCountRef = useRef(0);
+  const iceRestartAtRef = useRef(0);
   const [canSwitchCamera, setCanSwitchCamera] = useState(false);
   // Camera denied/missing on a video call: we receive video but send none.
   const cameraUnavailableRef = useRef(false);
@@ -555,6 +566,13 @@ export const CallProvider = ({ children }) => {
     setLocalStream(null);
     setRemoteStream(null);
     setRemoteVideoOff(false);
+    setRemoteVideoActive(false);
+    setIsReconnecting(false);
+    remoteVideoActiveRef.current = false;
+    lastFramesDecodedRef.current = 0;
+    lastFramesChangeAtRef.current = 0;
+    iceRestartCountRef.current = 0;
+    iceRestartAtRef.current = 0;
     setActiveCall(null);
     callStatusRef.current = "idle";
     setCallStatus("idle");
@@ -639,6 +657,49 @@ export const CallProvider = ({ children }) => {
       if (event.track.kind === "audio") {
         attachRemoteAudio(new MediaStream([event.track]));
       }
+      if (event.track.kind === "video") {
+        const t = event.track;
+        // unmute = RTP flowing again: show at once, the stats confirm or undo it.
+        t.onunmute = () => {
+          lastFramesChangeAtRef.current = Date.now();
+          if (!remoteVideoActiveRef.current) {
+            remoteVideoActiveRef.current = true;
+            setRemoteVideoActive(true);
+          }
+        };
+        t.onmute = () => {
+          remoteVideoActiveRef.current = false;
+          setRemoteVideoActive(false);
+        };
+      }
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      const st = pc.iceConnectionState;
+      if (st === "connected" || st === "completed") {
+        setIsReconnecting(false);
+        return;
+      }
+      if (st === "disconnected") {
+        setIsReconnecting(true);
+        return;
+      }
+      if (st !== "failed") return;
+      setIsReconnecting(true);
+      // ICE restart before the audio-chunk relay. Only the caller (the original
+      // offerer) restarts, so both sides never offer at once.
+      const cur = activeCallRef.current;
+      const amCaller =
+        !!cur &&
+        String(cur.caller?.id ?? cur.caller_id) === String(currentUserIdRef.current);
+      if (!amCaller || iceRestartCountRef.current >= 2) return;
+      iceRestartCountRef.current += 1;
+      iceRestartAtRef.current = Date.now();
+      console.warn("[WebRTC] ICE failed, restart", iceRestartCountRef.current);
+      try {
+        if (typeof pc.restartIce === "function") pc.restartIce();
+      } catch {}
+      negotiateRef.current?.({ iceRestart: true });
     };
 
     pc.onsignalingstatechange = () => {
@@ -718,7 +779,9 @@ export const CallProvider = ({ children }) => {
         } else {
           transportDownSecondsRef.current += 1;
         }
-        const useRelay = transportDownSecondsRef.current >= 3;
+        // While an ICE restart is in flight give it a few seconds before the relay.
+        const restarting = Date.now() - iceRestartAtRef.current < 6000;
+        const useRelay = transportDownSecondsRef.current >= (restarting ? 9 : 3);
         webrtcAudioReceivingRef.current = !useRelay;
 
         // The microphone tap for the relay runs only while the relay is in use.
@@ -746,6 +809,22 @@ export const CallProvider = ({ children }) => {
               }
             });
             logVideoStats(curPc, stats);
+            let decoded = 0;
+            stats.forEach((r) => {
+              if (r.type === "inbound-rtp" && (r.kind || r.mediaType) === "video") {
+                decoded += r.framesDecoded || 0;
+              }
+            });
+            if (decoded > lastFramesDecodedRef.current) {
+              lastFramesChangeAtRef.current = Date.now();
+            }
+            lastFramesDecodedRef.current = decoded;
+            const active =
+              decoded > 0 && Date.now() - lastFramesChangeAtRef.current < 2500;
+            if (active !== remoteVideoActiveRef.current) {
+              remoteVideoActiveRef.current = active;
+              setRemoteVideoActive(active);
+            }
             const flowing = currentBytes > lastInboundBytesRef.current;
             lastInboundBytesRef.current = currentBytes;
             applyTransportState(flowing);
@@ -883,6 +962,31 @@ export const CallProvider = ({ children }) => {
     } catch {}
   }, []);
 
+  /**
+   * Answering side, after setRemoteDescription: a video call keeps a video
+   * m-line that can receive, with the same codec preferences as the offerer.
+   */
+  const prepareAnswerTransceivers = useCallback((pc) => {
+    try {
+      if (callTypeRef.current === "video") {
+        const vids = pc
+          .getTransceivers()
+          .filter((t) => !t.stopped && t.receiver?.track?.kind === "video");
+        if (!vids.length) {
+          // The offer had no video m-line: add one and offer it once stable.
+          pc.addTransceiver("video", { direction: "recvonly" });
+          needsNegotiationRef.current = true;
+        } else {
+          vids.forEach((t) => {
+            if (t.direction === "inactive") t.direction = "recvonly";
+            else if (t.direction === "sendonly") t.direction = "sendrecv";
+          });
+        }
+      }
+    } catch {}
+    preferCodecs(pc);
+  }, [preferCodecs]);
+
   // isOfferer=false on the answering side: the offer creates its m-lines, and
   // receive-only transceivers added beforehand would dangle as extra m-lines.
   const attachLocalTracksOrTransceivers = useCallback((pc, stream, type, isOfferer = true) => {
@@ -952,7 +1056,7 @@ export const CallProvider = ({ children }) => {
   }, []);
 
   /** New offer from our side (camera added mid-call); waits for a stable state. */
-  const negotiate = useCallback(async () => {
+  const negotiate = useCallback(async (opts = {}) => {
     const pc = peerConnectionRef.current;
     const cid = activeCallRef.current?.id;
     if (!pc || !cid) return;
@@ -963,7 +1067,7 @@ export const CallProvider = ({ children }) => {
     needsNegotiationRef.current = false;
     try {
       preferCodecs(pc);
-      const offer = await pc.createOffer();
+      const offer = await pc.createOffer(opts.iceRestart ? { iceRestart: true } : undefined);
       offer.sdp = enhanceSdpOpus(offer.sdp);
       await pc.setLocalDescription(offer);
       limitVideoBitrate(pc);
@@ -1165,6 +1269,7 @@ export const CallProvider = ({ children }) => {
         offerProcessedForCallRef.current = String(current.id);
         lastRemoteOfferSdpRef.current = earlyOffer?.sdp || null;
         await pc.setRemoteDescription(new RTCSessionDescription(earlyOffer));
+        prepareAnswerTransceivers(pc);
         await drainIceCandidates(pc);
         const answer = await pc.createAnswer({
           offerToReceiveAudio: true,
@@ -1195,6 +1300,7 @@ export const CallProvider = ({ children }) => {
     createPeerConnection,
     attachLocalTracksOrTransceivers,
     drainIceCandidates,
+    prepareAnswerTransceivers,
     limitVideoBitrate,
     clearRingingTimeout,
     clearRingingRetryTimers,
@@ -1368,6 +1474,22 @@ export const CallProvider = ({ children }) => {
     }
     camTrack.enabled = !camTrack.enabled;
     setIsVideoOff(!camTrack.enabled);
+    // Camera off = no frames at all (replaceTrack(null), no renegotiation): a
+    // disabled track would still send black frames the peer counts as video.
+    if (!screenTrackRef.current) {
+      const pc = peerConnectionRef.current;
+      const sender = pc
+        ?.getTransceivers()
+        .find(
+          (t) =>
+            !t.stopped &&
+            t.receiver?.track?.kind === "video" &&
+            (t.sender.track === camTrack || (!t.sender.track && t.direction === "sendrecv"))
+        )?.sender;
+      if (sender) {
+        sender.replaceTrack(camTrack.enabled ? camTrack : null).catch(() => {});
+      }
+    }
     // While sharing, the peer sees the screen: the camera state counts again after.
     if (cid && !screenTrackRef.current) {
       sendCallSignalApi(cid, "video_state", { enabled: camTrack.enabled }).catch(() => {});
@@ -1733,6 +1855,7 @@ export const CallProvider = ({ children }) => {
           lastRemoteOfferSdpRef.current = payload?.sdp || null;
           offerProcessedForCallRef.current = callIdKey;
           await pc.setRemoteDescription(new RTCSessionDescription(payload));
+          prepareAnswerTransceivers(pc);
           await drainIceCandidates(pc);
 
           const answer = await pc.createAnswer({
@@ -1788,6 +1911,7 @@ export const CallProvider = ({ children }) => {
       currentUser?.id,
       startOutgoingRingingPhase,
       drainIceCandidates,
+      prepareAnswerTransceivers,
       limitVideoBitrate,
       playIncomingAudioChunk,
       applyRemoteVideoUpgrade,
@@ -2099,6 +2223,8 @@ export const CallProvider = ({ children }) => {
     localStream,
     remoteStream,
     remoteVideoOff,
+    remoteVideoActive,
+    isReconnecting,
     isMuted,
     isVideoOff,
     isScreenSharing,
