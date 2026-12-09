@@ -74,6 +74,19 @@ function ulawToLinear(uVal) {
   return uVal & 0x80 ? 0x84 - t : t - 0x84;
 }
 
+// The mobile app (react-native-webrtc) still writes legacy per-SSRC stream lines
+// ("a=ssrc:N msid:stream track", mslabel, label) that current Chrome rejects as
+// "Invalid SDP line", failing the whole offer. Unified Plan carries the same ids
+// in the section's a=msid line, so these are dropped before parsing.
+function cleanRemoteSdp(desc) {
+  if (!desc?.sdp) return desc;
+  const lines = String(desc.sdp)
+    .split(/\r?\n/)
+    .map((l) => l.trimEnd())
+    .filter((l) => l && !/^a=ssrc:\d+ (msid|mslabel|label):/.test(l));
+  return { type: desc.type, sdp: lines.join("\r\n") + "\r\n" };
+}
+
 function serializeSdp(desc) {
   if (!desc) return null;
   return {
@@ -1268,7 +1281,7 @@ export const CallProvider = ({ children }) => {
         pendingOfferRef.current = null;
         offerProcessedForCallRef.current = String(current.id);
         lastRemoteOfferSdpRef.current = earlyOffer?.sdp || null;
-        await pc.setRemoteDescription(new RTCSessionDescription(earlyOffer));
+        await pc.setRemoteDescription(new RTCSessionDescription(cleanRemoteSdp(earlyOffer)));
         prepareAnswerTransceivers(pc);
         await drainIceCandidates(pc);
         const answer = await pc.createAnswer({
@@ -1854,7 +1867,7 @@ export const CallProvider = ({ children }) => {
 
           lastRemoteOfferSdpRef.current = payload?.sdp || null;
           offerProcessedForCallRef.current = callIdKey;
-          await pc.setRemoteDescription(new RTCSessionDescription(payload));
+          await pc.setRemoteDescription(new RTCSessionDescription(cleanRemoteSdp(payload)));
           prepareAnswerTransceivers(pc);
           await drainIceCandidates(pc);
 
@@ -1884,7 +1897,7 @@ export const CallProvider = ({ children }) => {
             "[WebRTC] Received remote answer. Setting remote description..."
           );
 
-          await pc.setRemoteDescription(new RTCSessionDescription(payload));
+          await pc.setRemoteDescription(new RTCSessionDescription(cleanRemoteSdp(payload)));
           await drainIceCandidates(pc);
         } else if (type === "candidate") {
           const normCand = serializeCandidate(payload);
