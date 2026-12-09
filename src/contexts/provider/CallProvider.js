@@ -42,7 +42,9 @@ function filterDeadIceServers(list) {
 
 function enhanceSdpOpus(sdpStr) {
   if (!sdpStr || typeof sdpStr !== "string") return sdpStr;
-  return sdpStr.replace(/a=fmtp:111 (.*)/g, (match, params) => {
+  // [^\r\n]: "." also matches the CR of "\r\n", which put the added params after
+  // it and broke the line (react-native-webrtc then rejects the whole offer).
+  return sdpStr.replace(/a=fmtp:111 ([^\r\n]*)/g, (match, params) => {
     let next = params;
     if (!next.includes("useinbandfec=")) next += ";useinbandfec=1";
     if (!next.includes("maxaveragebitrate=")) next += ";maxaveragebitrate=64000";
