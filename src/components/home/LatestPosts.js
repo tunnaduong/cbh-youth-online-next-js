@@ -31,6 +31,7 @@ import {
   formatCompact,
   getPostKind,
   getPostUrl,
+  getImageVariantUrl,
   htmlToText,
 } from "./homeUtils";
 
@@ -45,7 +46,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
   const text = post.excerpt ?? htmlToText(post.content);
   const title = post.title || text.slice(0, 100) || "(Chưa có tiêu đề)";
   const excerpt = post.title ? text : "";
-  const thumbnail = post.image_urls?.[0] || post.cover_url;
+  const thumbnail = getImageVariantUrl(post.image_urls?.[0] || post.cover_url, "192x144");
   const PlaceholderIcon =
     post.has_video || post.video_urls?.length
       ? CirclePlay

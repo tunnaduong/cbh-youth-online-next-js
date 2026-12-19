@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AvatarFrameWrap from "@/components/profile/AvatarFrameWrap";
 import { ArrowRight } from "lucide-react";
+import { getAvatarUrl } from "./homeUtils";
 
 export function HomeCard({ as: Component = "section", className = "", children, ...props }) {
   return (
@@ -53,7 +54,7 @@ export function UserAvatar({ username, name, anonymous, src, size = 32, classNam
 
   const img = (
     <img
-      src={src || `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${username}/avatar`}
+      src={src || getAvatarUrl(username, `${Math.max(1, Math.round(size * 2))}x${Math.max(1, Math.round(size * 2))}`)}
       alt={`Ảnh đại diện của ${name || username}`}
       style={style}
       loading="lazy"

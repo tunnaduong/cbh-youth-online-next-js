@@ -12,6 +12,7 @@ import StyledName from "@/components/profile/StyledName";
 import NameIcon from "@/components/profile/NameIcon";
 import AvatarFrame from "@/components/profile/AvatarFrame";
 import { getAvatarFrame } from "@/lib/profileTheme";
+import { getImageVariantUrl } from "@/components/home/homeUtils";
 
 const CreateStoryModal = dynamic(() => import("../modals/CreateStoryModal"), {
   ssr: false,
@@ -187,7 +188,7 @@ function StoriesSection() {
       <img
         src={
           currentUser
-            ? `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${currentUser.username}/avatar`
+            ? `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${currentUser.username}/avatar?size=230x230&format=webp`
             : "/images/story_user.jpg"
         }
         loading="lazy"
@@ -321,7 +322,7 @@ function StoriesSection() {
                   }`}
                 >
                   <img
-                    src={`${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar`}
+                    src={`${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar?size=56x56&format=webp`}
                     loading="lazy"
                     decoding="async"
                     className="rounded-full w-full h-full object-cover"
@@ -376,7 +377,7 @@ function StoriesSection() {
                 </div>
               ) : firstStory.type === "image" ? (
                 <img
-                  src={process.env.NEXT_PUBLIC_API_URL + firstStory.media_url}
+                  src={getImageVariantUrl(process.env.NEXT_PUBLIC_API_URL + firstStory.media_url, "230x400")}
                   alt={userStories.name}
                   className="media-loading w-full h-full object-cover"
                   loading="lazy"

@@ -8,6 +8,7 @@ import {
   formatCommentCount,
   formatCompact,
   getLikeCount,
+  getImageVariantUrl,
   getPostKind,
   getPostUrl,
   htmlToText,
@@ -24,7 +25,7 @@ const KIND_STYLES = {
 function FeaturedCard({ post, prioritizeImage = false }) {
   const url = getPostUrl(post);
   const kind = getPostKind(post);
-  const cover = post.image_urls?.[0] || post.cover_url;
+  const cover = getImageVariantUrl(post.image_urls?.[0] || post.cover_url, "480x300");
   const fallbackText = post.excerpt ?? htmlToText(post.content);
   const title = post.title || fallbackText.slice(0, 90) || "(Chưa có tiêu đề)";
   const PlaceholderIcon = post.has_video || post.video_urls?.length ? Video : FileText;

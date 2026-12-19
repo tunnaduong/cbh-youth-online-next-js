@@ -5,8 +5,31 @@ export const getPostUrl = (post) =>
     post.anonymous ? "anonymous" : post.author?.username || "anonymous"
   }/posts/${generatePostSlug(post.id, post.title)}`;
 
-export const getAvatarUrl = (username) =>
-  `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${username}/avatar`;
+export const getAvatarUrl = (username, size = "full") =>
+  `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${encodeURIComponent(username)}/avatar?size=${encodeURIComponent(size)}&format=webp`;
+
+export function getImageVariantUrl(imageUrl, size = "full") {
+  if (!imageUrl) return imageUrl;
+
+  const apiOrigin = process.env.NEXT_PUBLIC_API_URL || "https://api.chuyenbienhoa.com";
+  try {
+    const parsed = new URL(imageUrl, apiOrigin);
+    if (parsed.origin !== new URL(apiOrigin).origin) return imageUrl;
+
+    if (parsed.pathname.startsWith("/storage/")) {
+      const storagePath = parsed.pathname.slice("/storage/".length);
+      const token = btoa(storagePath).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      parsed.pathname = `/v1.0/images/${token}`;
+    }
+
+    if (!parsed.pathname.startsWith("/v1.0/images/")) return imageUrl;
+    parsed.searchParams.set("size", size);
+    parsed.searchParams.set("format", "webp");
+    return parsed.toString();
+  } catch {
+    return imageUrl;
+  }
+}
 
 // Plain-text excerpt from the HTML the topics API returns. Regex-based (not
 // DOMParser) so the server render and the client hydration produce the same text.

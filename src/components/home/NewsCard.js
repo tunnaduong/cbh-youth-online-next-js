@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Megaphone } from "lucide-react";
 import { getYouthNews } from "@/app/Api";
 import { HomeCard, SectionHeader } from "./HomeCard";
-import { formatCompact, getPostUrl } from "./homeUtils";
+import { formatCompact, getImageVariantUrl, getPostUrl } from "./homeUtils";
 
 export default function NewsCard() {
   const [news, setNews] = useState(null);
@@ -42,7 +42,7 @@ export default function NewsCard() {
               </div>
             ))
           : news.map((item) => {
-              const cover = item.image_urls?.[0];
+              const cover = getImageVariantUrl(item.image_urls?.[0], "96x96");
               return (
                 <Link
                   key={item.id}
