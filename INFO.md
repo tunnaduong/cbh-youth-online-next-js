@@ -264,7 +264,7 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
-- **GIPHY picker in post comments** (`src/components/forum/{CommentInput,GifPicker}.js`, `src/app/Api.js`): trending/search GIF tray matches mobile; selected GIFs join the regular comment image upload flow.
+- **GIPHY picker in post comments** (`src/components/forum/{CommentInput,GifPicker}.js`, `src/app/Api.js`): trending/search GIF tray matches mobile; selected GIFs join the regular comment image upload flow. Reset Tailwind Forms' default input border and padding on the search field.
 
 - **Tối ưu hiệu năng và hỗ trợ tiếp cận trang chủ theo PageSpeed mobile** (`src/components/home/{FeaturedPosts,ForumStatsCard,HomeClient}.js`, `src/components/ads/AppDownloadAdSlider.js`, `src/layouts/HomeLayout.js`; `npm run lint`): ảnh bài viết nổi bật đầu tiên được tải eager với fetch priority cao; dành sẵn chỗ cho banner tải app trước khi kiểm tra thiết bị để giảm CLS; thêm kích thước responsive cho ảnh banner và bỏ priority không cần thiết; tăng vùng chạm các nút chuyển slide, sửa cấu trúc danh sách định nghĩa và thêm landmark `<main>`. Ảnh bài viết từ API vẫn cần được resize/đổi định dạng và tăng cache TTL ở backend để đạt mức tiết kiệm hình ảnh PageSpeed ước tính.
 

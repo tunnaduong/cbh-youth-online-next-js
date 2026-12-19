@@ -47,7 +47,7 @@ export default function GifPicker({ onSelect, onClose }) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Tìm kiếm GIF..."
           aria-label="Tìm kiếm GIF"
-          className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-gray-100"
+          className="h-9 min-w-0 flex-1 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !outline-none !ring-0 text-sm leading-5 text-gray-900 placeholder:text-gray-400 focus:!border-0 focus:!ring-0 dark:text-gray-100"
         />
         <span className="text-[10px] font-bold tracking-wide text-gray-400">GIPHY</span>
         <button type="button" onClick={onClose} aria-label="Đóng chọn GIF" className="rounded-full p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
