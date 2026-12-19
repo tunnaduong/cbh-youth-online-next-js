@@ -18,7 +18,7 @@ Các repo liên quan: [cbh-youth-online-api](https://github.com/tunnaduong/cbh-y
 - [Tài liệu tham khảo](#tài-liệu-tham-khảo)
 
 ## Tính năng nổi bật
-- **Bảng tin & diễn đàn**: Hiển thị topic, thống kê, bình luận nhiều cấp, bình chọn, lưu bài viết (`src/app/feed`, `src/app/forum`, `src/components/forum`).
+- **Bảng tin & diễn đàn**: Hiển thị topic, thống kê, bình luận nhiều cấp (kèm tìm và đính kèm GIF từ GIPHY), bình chọn, lưu bài viết (`src/app/feed`, `src/app/forum`, `src/components/forum`).
 - **Hồ sơ & bảng xếp hạng**: Trang người dùng, theo dõi/bỏ theo dõi, bảng điểm và danh hiệu (`src/app/[username]`, `src/contexts/TopUsersContext.js`).
 - **Stories & hoạt động thời gian thực**: Chia sẻ stories, đánh dấu đã xem, phản ứng nhanh (`src/components/stories`).
 - **Chat riêng tư/công khai**: Tin nhắn 1-1, nhóm và public lounge kèm push notifications (`src/components/chat`).

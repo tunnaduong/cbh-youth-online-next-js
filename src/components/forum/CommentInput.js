@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Button, Popover, Dropdown } from "antd";
+import { Button, Popover, Dropdown, message } from "antd";
 import { LuType, LuArrowUp, LuChevronDown } from "react-icons/lu";
 import { RiEmojiStickerLine, RiImageAddLine } from "react-icons/ri";
 import { useAuthContext } from "@/contexts/Support";
@@ -17,6 +17,7 @@ import { useMentionInput } from "@/hooks/useMentionInput";
 import { COMMENT_AI_COMMANDS, useSlashCommandInput } from "@/hooks/useSlashCommandInput";
 import { buildHtml, getCaretOffset, setCaretOffset, getContentText, makeProxyRef, applyHighlights } from "@/utils/richInput";
 import SortableImageGrid, { arrayMove } from "@/components/ui/SortableImageGrid";
+import GifPicker from "@/components/forum/GifPicker";
 
 const MAX_IMAGES = 10;
 
@@ -29,6 +30,7 @@ export function CommentInput({
   const [comment, setComment] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showGifPicker, setShowGifPicker] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [showMarkdownToolbarState, setShowMarkdownToolbarState] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
@@ -72,6 +74,7 @@ export function CommentInput({
       }
       setIsAnonymous(false);
       setIsPreviewMode(false);
+      setShowGifPicker(false);
       selectedImages.forEach((i) => URL.revokeObjectURL(i.previewUrl));
       setSelectedImages([]);
     }
@@ -88,6 +91,7 @@ export function CommentInput({
     setIsFocused(false);
     setIsAnonymous(false);
     setIsPreviewMode(false);
+    setShowGifPicker(false);
     selectedImages.forEach((i) => URL.revokeObjectURL(i.previewUrl));
     setSelectedImages([]);
     onCancel?.();
@@ -117,6 +121,29 @@ export function CommentInput({
 
   const handleReorderImages = (fromIndex, toIndex) => {
     setSelectedImages((prev) => arrayMove(prev, fromIndex, toIndex));
+  };
+
+  const handleGifSelect = async (gif) => {
+    if (selectedImages.length >= MAX_IMAGES) {
+      message.warning(`Mỗi bình luận tối đa ${MAX_IMAGES} ảnh`);
+      return;
+    }
+    try {
+      const response = await fetch(gif.url);
+      if (!response.ok) throw new Error("GIF download failed");
+      const blob = await response.blob();
+      const file = new File([blob], `cbh-${gif.id || Date.now()}.gif`, {
+        type: "image/gif",
+      });
+      setSelectedImages((prev) => [
+        ...prev,
+        { file, previewUrl: URL.createObjectURL(file), isGif: true },
+      ]);
+      setIsFocused(true);
+      setShowGifPicker(false);
+    } catch {
+      message.error("Không thể tải GIF này. Vui lòng thử lại.");
+    }
   };
 
   const handleTogglePreview = () => setIsPreviewMode((p) => !p);
@@ -426,6 +453,20 @@ export function CommentInput({
             <Button
               variant="ghost"
               size="sm"
+              aria-label="Chọn GIF"
+              title="Chọn GIF"
+              className="h-8 min-w-8 rounded-full px-1.5 text-[10px] font-bold tracking-wide text-muted-foreground hover:bg-muted"
+              onClick={() => {
+                setShowGifPicker((open) => !open);
+                setIsFocused(true);
+              }}
+              disabled={selectedImages.length >= MAX_IMAGES}
+            >
+              GIF
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               className="h-8 w-8 p-0 rounded-full hover:bg-muted"
               onClick={() => imageInputRef.current?.click()}
               disabled={selectedImages.length >= MAX_IMAGES}
@@ -454,6 +495,12 @@ export function CommentInput({
             </Button>
           </div>
         </div>
+
+        {showGifPicker && isFocused && (
+          <div className="ml-11 px-4 pb-3">
+            <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />
+          </div>
+        )}
 
         {/* Markdown Toolbar */}
         {isFocused && (

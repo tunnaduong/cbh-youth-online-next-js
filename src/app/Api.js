@@ -543,6 +543,12 @@ export const getComments = (id) => {
   return Api.getRequest(`/v1.0/topics/${id}/comments`);
 };
 
+export const getTrendingGifs = (params = {}) =>
+  Api.getRequest("/v1.0/gifs/trending", params);
+
+export const searchGifs = (params = {}) =>
+  Api.getRequest("/v1.0/gifs/search", params);
+
 export const addComment = (id, params) => {
   if (params instanceof FormData) {
     return Api.postFormDataRequest(`/v1.0/topics/${id}/comments`, params);
