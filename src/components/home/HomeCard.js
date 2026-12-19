@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AvatarFrameWrap from "@/components/profile/AvatarFrameWrap";
 import { ArrowRight } from "lucide-react";
-import { getAvatarUrl } from "./homeUtils";
+import { getAvatarUrl, getImageVariantUrl } from "./homeUtils";
 
 export function HomeCard({ as: Component = "section", className = "", children, ...props }) {
   return (
@@ -40,6 +40,7 @@ export function SectionHeader({ icon: Icon, iconClassName = "", title, href, lin
 
 export function UserAvatar({ username, name, anonymous, src, size = 32, className = "", theme = null }) {
   const style = { width: size, height: size };
+  const imageSize = `${Math.max(1, Math.round(size * 2))}x${Math.max(1, Math.round(size * 2))}`;
 
   if (anonymous || (!username && !src)) {
     return (
@@ -54,7 +55,7 @@ export function UserAvatar({ username, name, anonymous, src, size = 32, classNam
 
   const img = (
     <img
-      src={src || getAvatarUrl(username, `${Math.max(1, Math.round(size * 2))}x${Math.max(1, Math.round(size * 2))}`)}
+      src={src ? getImageVariantUrl(src, imageSize) : getAvatarUrl(username, imageSize)}
       alt={`Ảnh đại diện của ${name || username}`}
       style={style}
       loading="lazy"

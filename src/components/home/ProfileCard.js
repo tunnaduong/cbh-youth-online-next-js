@@ -121,6 +121,7 @@ export default function ProfileCard({ currentUser, authLoading, topUsers }) {
           <UserAvatar
             username={username}
             name={name}
+            src={currentUser?.avatar_url}
             size={56}
             theme={theme}
             className={theme?.avatar_frame && theme.avatar_frame !== "none" ? "" : "ring-2 ring-primary-100 dark:ring-[#2b3a2a]"}

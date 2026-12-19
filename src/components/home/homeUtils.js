@@ -22,9 +22,17 @@ export function getImageVariantUrl(imageUrl, size = "full") {
       parsed.pathname = `/v1.0/images/${token}`;
     }
 
-    if (!parsed.pathname.startsWith("/v1.0/images/")) return imageUrl;
+    const isImageVariant = parsed.pathname.startsWith("/v1.0/images/");
+    const isAvatar = /^\/v1\.0\/users\/[^/]+\/avatar$/.test(parsed.pathname);
+    if (!isImageVariant && !isAvatar) return imageUrl;
+
+    // The API versions avatar URLs when the profile photo changes. Keep that
+    // cache-busting key last as the size and format parameters are added.
+    const version = parsed.searchParams.get("v");
+    parsed.searchParams.delete("v");
     parsed.searchParams.set("size", size);
     parsed.searchParams.set("format", "webp");
+    if (version) parsed.searchParams.set("v", version);
     return parsed.toString();
   } catch {
     return imageUrl;
@@ -113,6 +121,7 @@ export function slimHomePost(post) {
       ? {
           username: post.author.username,
           profile_name: post.author.profile_name,
+          avatar_url: post.author.avatar_url || null,
           verified: Boolean(post.author.verified),
           profile_theme: post.author.profile_theme || null,
         }

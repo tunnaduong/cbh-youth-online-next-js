@@ -79,6 +79,7 @@ function PostRow({ post, isAdmin, onToggleHide }) {
           <UserAvatar
             username={post.author?.username}
             name={authorName}
+            src={post.author?.avatar_url}
             size={40}
             theme={post.author?.profile_theme}
           />

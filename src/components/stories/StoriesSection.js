@@ -188,7 +188,7 @@ function StoriesSection() {
       <img
         src={
           currentUser
-            ? `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${currentUser.username}/avatar?size=230x230&format=webp`
+          ? getImageVariantUrl(currentUser.avatar_url || `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${currentUser.username}/avatar`, "230x230")
             : "/images/story_user.jpg"
         }
         loading="lazy"
@@ -322,7 +322,7 @@ function StoriesSection() {
                   }`}
                 >
                   <img
-                    src={`${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar?size=56x56&format=webp`}
+                    src={getImageVariantUrl(userStories.avatar_url || `${process.env.NEXT_PUBLIC_API_URL}/v1.0/users/${userStories.username}/avatar`, "56x56")}
                     loading="lazy"
                     decoding="async"
                     className="rounded-full w-full h-full object-cover"

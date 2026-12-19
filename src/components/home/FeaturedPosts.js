@@ -72,6 +72,7 @@ function FeaturedCard({ post, prioritizeImage = false }) {
         <UserAvatar
           username={post.author?.username}
           name={post.author?.profile_name}
+          src={post.author?.avatar_url}
           anonymous={post.anonymous}
           size={20}
           theme={post.anonymous ? null : post.author?.profile_theme}
