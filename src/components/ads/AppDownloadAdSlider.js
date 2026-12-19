@@ -126,9 +126,9 @@ function AppDownloadSlide({ onClose, onLinkClick }) {
           alt="Tải ứng dụng Chuyên Biên Hòa Online"
           width={2373}
           height={645}
+          sizes="(min-width: 800px) 775px, calc(100vw - 28px)"
           draggable={false}
           className="block h-auto w-full"
-          priority
         />
       </a>
       <button
@@ -353,13 +353,18 @@ export default function AppDownloadAdSlider({ onClose }) {
             type="button"
             aria-label={`Slide ${i + 1}`}
             onClick={() => goTo(i)}
-            className={`rounded-full transition-all duration-300 ${
-              i === activeIndex
-                ? "h-2 w-5 bg-primary-500"
-                : "h-2 w-2 bg-gray-300 dark:bg-neutral-600"
-            }`}
+            className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-neutral-700"
             style={{ border: "none", padding: 0, cursor: "pointer" }}
-          />
+          >
+            <span
+              aria-hidden="true"
+              className={`rounded-full transition-all duration-300 ${
+                i === activeIndex
+                  ? "h-2 w-5 bg-primary-500"
+                  : "h-2 w-2 bg-gray-300 dark:bg-neutral-600"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </div>

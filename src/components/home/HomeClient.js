@@ -109,7 +109,7 @@ export default function HomeClient({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-3 pb-8 pt-4 sm:gap-5 sm:px-4 xl:pl-1 xl:pr-6 xl:pt-6">
+    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-3 pb-8 pt-4 sm:gap-5 sm:px-4 xl:pl-1 xl:pr-6 xl:pt-6">
       <WrappedBanner />
       <FacebookGroupBanner />
 
@@ -167,6 +167,6 @@ export default function HomeClient({
       {composerOpen && (
         <CreatePostModal open={composerOpen} onClose={() => setComposerOpen(false)} />
       )}
-    </div>
+    </main>
   );
 }

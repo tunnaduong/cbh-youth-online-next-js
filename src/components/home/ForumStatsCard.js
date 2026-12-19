@@ -37,14 +37,14 @@ export default function ForumStatsCard({ stats }) {
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4">
         {items.map((item) => (
-          <div key={item.label} className="flex min-w-0 gap-2.5">
-            <span className="mt-0.5 flex-shrink-0 text-gray-500 dark:text-neutral-400">{item.icon}</span>
-            <div className="flex min-w-0 flex-col-reverse">
-              <dt className="text-[12px] leading-snug text-gray-500 dark:text-neutral-400">{item.label}</dt>
-              <dd className="text-base font-bold leading-tight text-gray-900 dark:text-neutral-100">
-                {formatThousands(item.value)}
-              </dd>
-            </div>
+          <div key={item.label} className="flex min-w-0 flex-col-reverse">
+            <dt className="flex items-center gap-2.5 text-[12px] leading-snug text-gray-500 dark:text-neutral-400">
+              <span aria-hidden="true" className="flex-shrink-0">{item.icon}</span>
+              {item.label}
+            </dt>
+            <dd className="text-base font-bold leading-tight text-gray-900 dark:text-neutral-100">
+              {formatThousands(item.value)}
+            </dd>
           </div>
         ))}
       </dl>

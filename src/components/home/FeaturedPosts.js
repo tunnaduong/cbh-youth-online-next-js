@@ -21,7 +21,7 @@ const KIND_STYLES = {
   "Thảo luận": "bg-[#3B82F6]",
 };
 
-function FeaturedCard({ post }) {
+function FeaturedCard({ post, prioritizeImage = false }) {
   const url = getPostUrl(post);
   const kind = getPostKind(post);
   const cover = post.image_urls?.[0] || post.cover_url;
@@ -40,7 +40,8 @@ function FeaturedCard({ post }) {
           <img
             src={cover}
             alt={`Ảnh minh họa: ${title}`}
-            loading="lazy"
+            loading={prioritizeImage ? "eager" : "lazy"}
+            fetchPriority={prioritizeImage ? "high" : "auto"}
             decoding="async"
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />
@@ -113,8 +114,8 @@ export default function FeaturedPosts({ posts = [] }) {
     <HomeCard className="p-4 sm:p-5">
       <SectionHeader icon={Sparkles} title="Bài viết nổi bật" href="/feed" />
       <div className="scrollbar-hide -mx-4 mt-4 flex gap-4 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-        {posts.map((post) => (
-          <FeaturedCard key={post.id} post={post} />
+        {posts.map((post, index) => (
+          <FeaturedCard key={post.id} post={post} prioritizeImage={index === 0} />
         ))}
       </div>
     </HomeCard>

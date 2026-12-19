@@ -36,10 +36,14 @@ function HomeLayoutContent({
   const { setHandleCreatePost } = useCreatePost();
   const { loggedIn, currentUser } = useAuthContext();
   const [showAppBanner, setShowAppBanner] = useState(false);
+  const [appBannerCheckComplete, setAppBannerCheckComplete] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isInApp()) return;
+    if (isInApp()) {
+      setAppBannerCheckComplete(true);
+      return;
+    }
     const ua = navigator.userAgent;
     const isAndroidOrIOS =
       /Android/i.test(ua) || /iPhone|iPad|iPod/i.test(ua);
@@ -49,6 +53,7 @@ function HomeLayoutContent({
     ) {
       setShowAppBanner(true);
     }
+    setAppBannerCheckComplete(true);
   }, []);
 
   const handleCloseAppBanner = () => {
@@ -81,10 +86,10 @@ function HomeLayoutContent({
               : "mt-[4.3rem]"
               }`}
           >
-            {showAds && showAppBanner && (
+            {showAds && (showAppBanner || !appBannerCheckComplete) && (
               <div className="px-3.5">
-                <div className="mt-6 mb-2 w-full shadow rounded-lg overflow-hidden md:max-w-[775px] mx-auto">
-                  <AppDownloadAdSlider onClose={handleCloseAppBanner} />
+                <div className="mt-6 mb-2 min-h-[162px] w-full overflow-hidden rounded-lg shadow md:mx-auto md:min-h-[260px] md:max-w-[775px]">
+                  {showAppBanner && <AppDownloadAdSlider onClose={handleCloseAppBanner} />}
                 </div>
               </div>
             )}

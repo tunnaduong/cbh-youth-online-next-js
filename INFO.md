@@ -46,7 +46,7 @@ The web app at **https://chuyenbienhoa.com** (also `www.`): the student communit
 | Area | Routes / notes |
 | --- | --- |
 | Home / feed | `/` (home feed, `components/home`), `/feed` |
-| Forum | `/forum/[forumId]/[subforumId]`; posts at `/[username]/posts/[id]-[slug]` (related posts under the comments: `components/forum/RelatedPosts.js`) |
+| Forum | `/forum/[forumId]/[subforumId]`; posts at `/[username]/posts/[id]-[slug]` (related posts under the comments: `components/forum/RelatedPosts.js`); comment composer supports image/GIF attachments and GIPHY search (`components/forum/CommentInput.js`, `GifPicker.js`) |
 | Composer | `/composer`: rich editor (TipTap, mentions, slash commands, image compression) |
 | Profiles | `/[username]`, `/[username]/[tab]`. Discord-style profile theme: frames, effects, name styles, points milestones (`src/lib/profileTheme.js`, `src/lib/nameFonts.js`) |
 | Chat | `/chat` (private and group chat, realtime), `/invite/[token]` (group invite) |
@@ -263,6 +263,10 @@ Weights: `font-medium` (default emphasis), `font-semibold` (titles, buttons), `f
 Every new or changed page or component must follow this section. If the part you touch is in the older style, bring it in line. When a deliberate, large redesign changes these rules (new card style, new palette, new navigation), **update this section in the same commit** - it must always describe the site as it is, not as it was.
 
 ## Recent work (newest first, as of 2026-12)
+
+- **GIPHY picker in post comments** (`src/components/forum/{CommentInput,GifPicker}.js`, `src/app/Api.js`): trending/search GIF tray matches mobile; selected GIFs join the regular comment image upload flow.
+
+- **Tối ưu hiệu năng và hỗ trợ tiếp cận trang chủ theo PageSpeed mobile** (`src/components/home/{FeaturedPosts,ForumStatsCard,HomeClient}.js`, `src/components/ads/AppDownloadAdSlider.js`, `src/layouts/HomeLayout.js`; `npm run lint`): ảnh bài viết nổi bật đầu tiên được tải eager với fetch priority cao; dành sẵn chỗ cho banner tải app trước khi kiểm tra thiết bị để giảm CLS; thêm kích thước responsive cho ảnh banner và bỏ priority không cần thiết; tăng vùng chạm các nút chuyển slide, sửa cấu trúc danh sách định nghĩa và thêm landmark `<main>`. Ảnh bài viết từ API vẫn cần được resize/đổi định dạng và tăng cache TTL ở backend để đạt mức tiết kiệm hình ảnh PageSpeed ước tính.
 
 - **Admin: show confession editing-behavior fingerprint** (`src/app/admin/confessions/page.js`, `ConfessionDeviceSummary`, `ReviewModal`; syntax-checked only, not run): the mobile app now sends `client_meta.client.edit_behavior` (edit duration, active typing ms, paste/backspace/idle counts, category/agreement/image-edit counts, app-background events) with every confession submission - `ConfessionDeviceSummary` shows a quick "⏱Ns" / "Dán xN" tag per row, and the detail modal's device-info card shows the full breakdown. No API change needed (`client_meta` is already free-form JSON); raw data is still visible in "Xem toàn bộ metadata chi tiết".
 - **Calls: video both ways, renegotiation, voice->video upgrade** (`src/contexts/provider/CallProvider.js`, `components/call/ActiveCallModal.js`, `CallMessageCard.js`; syntax-checked only, needs device/browser testing): offers/answers are de-duplicated by SDP (the app's ICE-restart and camera-on offers used to be ignored), the offerer always adds a receive-only m-line for a kind it can't send (camera denied no longer means "no incoming video"), codec prefs only on the offerer from send∩receive caps. Camera button on voice calls upgrades via the API's `call_type` signal; screen share works without a camera (renegotiates) and keeps `video_state` right; `video_state` applied by `seq`. Debug: `?debugCall=1` logs `[CallStats]` (m-lines, frames in/out, route).
