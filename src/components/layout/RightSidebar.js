@@ -4,11 +4,8 @@ import Link from "next/link";
 import UserAvatar from "@/components/profile/UserAvatar";
 import UserName from "@/components/profile/UserName";
 import { usePathname } from "next/navigation";
-import AddOutline from "react-ionicons/lib/AddOutline";
 import HelpCircleOutline from "react-ionicons/lib/HelpCircleOutline";
-import Mic from "react-ionicons/lib/Mic";
 import { Skeleton, message } from "antd";
-import CustomColorButton from "../ui/CustomColorButton";
 import { useState, useEffect, useCallback, useRef } from "react";
 import UploadRecordingModal from "../modals/UploadRecordingModal";
 import CreatePostModal from "../modals/CreatePostModal";
@@ -99,34 +96,6 @@ export default function RightSidebar({ onHandleCreatePost }) {
         id="right-sidebar"
       >
         <div className="sticky" style={{ top: stickyTop }}>
-          <CustomColorButton
-            bgColor={"#319527"}
-            block
-            className="text-base text-white font-semibold py-[19px] mb-1.5 hidden xl:flex"
-            onClick={handleCreatePost}
-          >
-            {isRecordingsPage ? (
-              <div className="flex items-center gap-x-2">
-                <Mic
-                  color="#FFFFFF"
-                  height={iconSize}
-                  width={iconSize}
-                  cssClasses="-mr-1"
-                />
-                Đăng ghi âm mới
-              </div>
-            ) : (
-              <div className="flex items-center gap-x-2">
-                <AddOutline
-                  color="#FFFFFF"
-                  height={iconSize}
-                  width={iconSize}
-                  cssClasses="-mr-1"
-                />
-                Tạo cuộc thảo luận
-              </div>
-            )}
-          </CustomColorButton>
           <div className="bg-white dark:!bg-[var(--main-white)] text-sm p-3 xl:mt-4 rounded-xl long-shadow [@media(max-width:800px)]:mx-2.5">
             <div className="flex flex-row items-center justify-between">
               <Link
