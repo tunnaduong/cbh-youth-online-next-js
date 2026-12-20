@@ -54,7 +54,16 @@ export default function PostClient({ params, initialPost = null }) {
   const [loading, setLoading] = useState(!initialPost);
   const [error, setError] = useState(null);
   const router = useRouter();
-  const hasScrolledToHashRef = useRef(false);
+  const hasScrolledToHashRef = useRef("");
+  const [locationHash, setLocationHash] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const updateHash = () => setLocationHash(window.location.hash);
+    updateHash();
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, []);
 
   const getTopicId = () =>
     post?.post?.id != null
@@ -177,18 +186,15 @@ export default function PostClient({ params, initialPost = null }) {
   }, [routePostId, routeUsername, postDetails, postComments, fetchPostDetail, initialPost]);
 
   useEffect(() => {
-    if (hasScrolledToHashRef.current) {
-      return;
-    }
-
     if (typeof window === "undefined") {
       return;
     }
 
-    const hash = window.location.hash;
+    const hash = locationHash || window.location.hash;
     if (!hash || !hash.startsWith("#comment-")) {
       return;
     }
+    if (hasScrolledToHashRef.current === hash) return;
 
     const scrollToHashTarget = () => {
       const targetElement = document.querySelector(hash);
@@ -196,7 +202,7 @@ export default function PostClient({ params, initialPost = null }) {
         return false;
       }
 
-      hasScrolledToHashRef.current = true;
+      hasScrolledToHashRef.current = hash;
 
       const NAVBAR_OFFSET = 90;
       const targetPosition =
@@ -224,7 +230,7 @@ export default function PostClient({ params, initialPost = null }) {
     }, 200);
 
     return () => clearInterval(intervalId);
-  }, [comments]);
+  }, [comments, locationHash]);
 
   // Helper function to get time display
   const getTimeDisplay = (comment) => {

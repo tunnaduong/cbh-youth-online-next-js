@@ -264,6 +264,8 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
+- **Nhãn kiểm duyệt cạnh tên và cuộn tới bình luận từ thông báo** (`src/components/forum/{PostItem,Comment}.js`, `PostClient.js`): nội dung pending có nhãn; đường dẫn thông báo tới comment cuộn tới anchor sau khi nội dung tải.
+
 - **Bỏ nút tạo thảo luận khỏi thanh bên phải** (`src/components/layout/RightSidebar.js`): thẻ xếp hạng thành viên bắt đầu ngay đầu thanh bên.
 
 - **GIPHY picker in post comments** (`src/components/forum/{CommentInput,GifPicker}.js`, `src/app/Api.js`): trending/search GIF tray matches mobile; selected GIFs join the regular comment image upload flow. Reset Tailwind Forms' default input border and padding on the search field.

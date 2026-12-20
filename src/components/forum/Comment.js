@@ -321,6 +321,11 @@ export default function Comment({
                     tier={comment.author?.member_tier}
                     nameClassName="dark:text-white"
                   />
+                  {comment.moderation_status === "pending" && (
+                    <span className="ml-1 shrink-0 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      (đang chờ kiểm duyệt)
+                    </span>
+                  )}
                 </Link>
               )}
               <span className="text-gray-400 shrink-0">•</span>
