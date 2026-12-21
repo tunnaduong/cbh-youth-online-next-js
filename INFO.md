@@ -264,6 +264,8 @@ Every new or changed page or component must follow this section. If the part you
 
 ## Recent work (newest first, as of 2026-12)
 
+- **Security hardening across OAuth, MCP OAuth, XSS sanitization, redirects, headers, and secrets** (`src/utils/{htmlSanitizer.js,externalLink.js,oauthServer.js,savedAccounts.js,cookies.js}`, `src/components/{ui/MarkdownRenderer.js,forum/PostItem.js,forum/Comment.js,study-materials/PreviewModal.js,marketing/SEOContent.js}`, `src/app/{login,register,auth}/*`, `src/lib/mcp/oauth.js`, `src/app/oauth/authorize/AuthorizeClient.js`, `next.config.mjs`, `vercel.json`, `.env.example`; not run locally — no Node/npm CLI): added `htmlSanitizer.js` + strict iframe rebuilds across Markdown preview and rendered UGC; added `safeRedirectPath()` on login/register/OAuth/saved-account redirects; added `oauth_state` CSRF cookie checks and moved OAuth callback tokens out of URL query strings into cookies; renamed `NEXT_PUBLIC_{GOOGLE,FACEBOOK}_CLIENT_SECRET` -> `GOOGLE_CLIENT_SECRET`/`FACEBOOK_CLIENT_SECRET`; removed fallback secrets in `mcp/oauth.js` (requires `MCP_OAUTH_SECRET`), enforced single-use code `jti` tracking, and displayed `redirect_uri` on consent screen; added security headers in `next.config.mjs` & `vercel.json`; deleted `test-push.sh` containing VAPID private key.
+
 - **Nhãn kiểm duyệt cạnh tên và cuộn tới bình luận từ thông báo** (`src/components/forum/{PostItem,Comment}.js`, `PostClient.js`): nội dung pending có nhãn; đường dẫn thông báo tới comment cuộn tới anchor sau khi nội dung tải.
 
 - **Bỏ nút tạo thảo luận khỏi thanh bên phải** (`src/components/layout/RightSidebar.js`): thẻ xếp hạng thành viên bắt đầu ngay đầu thanh bên.

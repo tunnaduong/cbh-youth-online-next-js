@@ -226,6 +226,21 @@ export default function AuthorizeClient() {
             </span>{" "}
             muốn truy cập tài khoản CBH Youth Online của bạn.
           </p>
+          {oauthInfo?.redirect_uri && (
+            <p className="mt-1.5 max-w-full break-all rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-600 dark:bg-neutral-800 dark:text-neutral-300">
+              Chuyển hướng về:{" "}
+              <span className="font-mono font-medium text-gray-900 dark:text-white">
+                {(() => {
+                  try {
+                    const u = new URL(oauthInfo.redirect_uri);
+                    return u.origin && u.origin !== "null" ? `${u.origin}${u.pathname}` : oauthInfo.redirect_uri;
+                  } catch {
+                    return oauthInfo.redirect_uri;
+                  }
+                })()}
+              </span>
+            </p>
+          )}
         </div>
 
         {/* Active account */}

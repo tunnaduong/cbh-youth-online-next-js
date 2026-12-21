@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import CustomColorButton from "@/components/ui/CustomColorButton";
 import DeviceApprovalStep from "@/components/auth/DeviceApprovalStep";
 import Turnstile, { turnstileEnabled } from "@/components/auth/Turnstile";
+import { safeRedirectPath } from "@/utils/externalLink";
 import InputError from "@/components/ui/InputError";
 import { Checkbox, Input, message } from "antd";
 import { KeyOutlined, LockOutlined, SafetyOutlined, UserOutlined } from "@ant-design/icons";
@@ -107,10 +108,7 @@ function LoginClientInner() {
   }, []);
 
   const getRedirectUrl = () => {
-    const returnUrl = searchParams.get("continue");
-    return returnUrl && returnUrl.trim() !== ""
-      ? decodeURIComponent(returnUrl)
-      : "/";
+    return safeRedirectPath(searchParams.get("continue"), "/");
   };
 
   const leaveChallenge = () => {
@@ -280,12 +278,7 @@ function LoginClientInner() {
   useEffect(() => {
     if (loggedIn && !processing && !manualRedirectRef.current) {
       // Check for continue parameter and redirect to it, otherwise go home
-      const returnUrl = searchParams.get("continue");
-      const redirectUrl =
-        returnUrl && returnUrl.trim() !== ""
-          ? decodeURIComponent(returnUrl)
-          : "/";
-      router.push(redirectUrl);
+      router.push(getRedirectUrl());
     }
   }, [loggedIn, router, processing, searchParams]);
 
@@ -373,12 +366,8 @@ function LoginClientInner() {
         setCurrentUser(response.data.user);
         setUserToken(response.data.token);
 
-        // Redirect to return URL or home
-        // Check if returnUrl exists and is not empty string
-        const redirectUrl =
-          returnUrl && returnUrl.trim() !== ""
-            ? decodeURIComponent(returnUrl)
-            : "/";
+        // Redirect to return URL or home (validated against open redirect)
+        const redirectUrl = getRedirectUrl();
 
         // Mark that we're handling redirect manually to prevent useEffect from running
         manualRedirectRef.current = true;

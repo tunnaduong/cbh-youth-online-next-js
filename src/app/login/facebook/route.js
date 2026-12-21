@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { safeRedirectPath } from "@/utils/externalLink";
 export const runtime = "nodejs";
 
 function toBase64Url(obj) {
@@ -11,7 +13,7 @@ function toBase64Url(obj) {
 
 export async function GET(request) {
   const url = new URL(request.url);
-  const continueParam = url.searchParams.get("continue");
+  const continueParam = safeRedirectPath(url.searchParams.get("continue"), "/");
 
   const clientId = process.env.NEXT_PUBLIC_FACEBOOK_CLIENT_ID;
   const redirectUri = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI;
@@ -21,7 +23,8 @@ export async function GET(request) {
     return NextResponse.redirect(new URL(`/login?error=${error}`, url.origin));
   }
 
-  const state = toBase64Url({ returnUrl: continueParam || "/" });
+  const csrf = crypto.randomBytes(24).toString("base64url");
+  const state = toBase64Url({ csrf, returnUrl: continueParam });
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -32,5 +35,13 @@ export async function GET(request) {
   });
 
   const authorizeUrl = `https://www.facebook.com/v17.0/dialog/oauth?${params.toString()}`;
-  return NextResponse.redirect(authorizeUrl);
+  const response = NextResponse.redirect(authorizeUrl);
+  response.cookies.set("oauth_state", csrf, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: url.protocol === "https:",
+    maxAge: 600,
+  });
+  return response;
 }

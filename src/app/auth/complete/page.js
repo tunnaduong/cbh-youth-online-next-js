@@ -4,6 +4,14 @@ import { useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@bprogress/next/app";
 import { useAuthContext } from "@/contexts/Support";
+import { safeRedirectPath } from "@/utils/externalLink";
+import { setAuthCookie } from "@/utils/cookies";
+
+function getCookie(name) {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : "";
+}
 
 function decodeBase64UrlToJson(base64url) {
   try {
@@ -24,9 +32,9 @@ function AuthCompleteContent() {
   const searchParams = useSearchParams();
   const { setUserToken, setCurrentUser } = useAuthContext();
 
-  const token = searchParams.get("token");
-  const userEncoded = searchParams.get("user");
-  const returnUrl = searchParams.get("continue");
+  const token = getCookie("auth_token") || searchParams.get("token");
+  const userEncoded = getCookie("oauth_user") || searchParams.get("user");
+  const returnUrl = safeRedirectPath(searchParams.get("continue"), "/");
 
   const user = useMemo(
     () => (userEncoded ? decodeBase64UrlToJson(userEncoded) : null),
@@ -34,10 +42,16 @@ function AuthCompleteContent() {
   );
 
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.cookie =
+        "oauth_user=; Max-Age=0; path=/; SameSite=Lax;" +
+        (location.protocol === "https:" ? " Secure;" : "");
+    }
     if (token && user) {
       setUserToken(token);
+      setAuthCookie(token);
       setCurrentUser(user);
-      router.replace(returnUrl || "/");
+      router.replace(returnUrl);
     }
   }, [token, user, router, setUserToken, setCurrentUser, returnUrl]);
 

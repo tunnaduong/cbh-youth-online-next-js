@@ -169,3 +169,37 @@ export function rewriteExternalLinksInHtml(html) {
     }
   );
 }
+
+/**
+ * Validates a client/OAuth redirect path to ensure it is strictly a relative
+ * same-origin path (blocks https://, //evil.com, /\evil.com, javascript:, etc.).
+ */
+export function safeRedirectPath(rawUrl, fallback = "/") {
+  if (!rawUrl || typeof rawUrl !== "string") return fallback;
+
+  let candidate = rawUrl.trim();
+  if (!candidate) return fallback;
+
+  if (candidate.includes("%")) {
+    try {
+      const decoded = decodeURIComponent(candidate).trim();
+      if (decoded) candidate = decoded;
+    } catch {
+      return fallback;
+    }
+  }
+
+  if (!candidate.startsWith("/") || /^\/[/\\]/.test(candidate)) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(candidate, "https://chuyenbienhoa.local");
+    if (parsed.origin !== "https://chuyenbienhoa.local") {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}

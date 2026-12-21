@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { safeRedirectPath } from "../../../../utils/externalLink";
+import { clearOAuthStateCookie, verifyOAuthStateCsrf } from "../../../../utils/oauthServer";
 export const runtime = "nodejs";
 
 async function exchangeCodeForTokens({ code, clientId, clientSecret, redirectUri }) {
@@ -28,15 +30,24 @@ function fromBase64Url(str) {
 
 export async function GET(request) {
   const url = new URL(request.url);
+  const isHttps = url.protocol === "https:";
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_SECRET;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
   const apiBase = process.env.NEXT_PUBLIC_API_URL;
 
-  const { returnUrl } = fromBase64Url(state || "");
+  const parsedState = fromBase64Url(state || "");
+  const returnUrl = safeRedirectPath(parsedState?.returnUrl, "/");
+
+  if (!verifyOAuthStateCsrf(request, parsedState)) {
+    const error = encodeURIComponent("Phiên đăng nhập Google không hợp lệ (CSRF).");
+    const response = NextResponse.redirect(new URL(`/login?error=${error}`, url.origin));
+    clearOAuthStateCookie(response, isHttps);
+    return response;
+  }
 
   if (!code) {
     const error = encodeURIComponent("Thiếu mã xác thực từ Google");
@@ -85,11 +96,29 @@ export async function GET(request) {
     }
 
     const redirect = new URL("/auth/complete", url.origin);
-    redirect.searchParams.set("token", token);
-    redirect.searchParams.set("user", Buffer.from(JSON.stringify(user)).toString("base64url"));
     if (returnUrl) redirect.searchParams.set("continue", returnUrl);
 
-    return NextResponse.redirect(redirect.toString());
+    const response = NextResponse.redirect(redirect.toString());
+    clearOAuthStateCookie(response, isHttps);
+    response.cookies.set("auth_token", token, {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      secure: isHttps,
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    response.cookies.set(
+      "oauth_user",
+      Buffer.from(JSON.stringify(user)).toString("base64url"),
+      {
+        path: "/",
+        httpOnly: false,
+        sameSite: "lax",
+        secure: isHttps,
+        maxAge: 60,
+      }
+    );
+    return response;
   } catch (e) {
     const error = encodeURIComponent(e.message || "Đăng nhập Google thất bại");
     const redirect = new URL(`/login?error=${error}`, url.origin);

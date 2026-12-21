@@ -13,6 +13,7 @@ export function setAuthCookie(token, options = {}) {
     return;
   }
 
+  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
   const defaultOptions = {
     path: "/",
     // Without an explicit max-age this was a *session* cookie, not a
@@ -21,12 +22,9 @@ export function setAuthCookie(token, options = {}) {
     // also plain tab/process lifecycle handling on mobile) can and do drop
     // session cookies well before the browser actually "closes", which
     // showed up as "refreshing the giftshop signs me out even though I'm
-    // still logged in on the main site". Sanctum tokens don't expire
-    // server-side by default (config/sanctum.php `expiration` => null), so
-    // there's nothing to stay in sync with - 30 days keeps people signed in
-    // across normal use without living forever if a device is ever shared.
+    // still logged in on the main site".
     "max-age": 60 * 60 * 24 * 30,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production" || isHttps,
     samesite: "lax",
     // Leading-dot domain shares this cookie with every *.chuyenbienhoa.com
     // subdomain (e.g. giftshop.chuyenbienhoa.com), letting other CBH sites

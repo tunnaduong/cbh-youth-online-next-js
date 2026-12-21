@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { postServer } from "../../../../utils/serverFetch";
 import { clientHeadersFromUserAgent } from "../../../../utils/clientInfo";
+import { safeRedirectPath } from "../../../../utils/externalLink";
+import {
+  clearOAuthStateCookie,
+  redirectWithOAuthError,
+  verifyOAuthStateCsrf,
+} from "../../../../utils/oauthServer";
 
 export const runtime = "nodejs";
 
@@ -15,73 +21,42 @@ function fromBase64Url(input) {
 
 export async function GET(request) {
   const url = new URL(request.url);
+  const isHttps = url.protocol === "https:";
   const code = url.searchParams.get("code");
   const stateParam = url.searchParams.get("state");
   const state = fromBase64Url(stateParam);
-  // Ensure returnUrl is valid - use "/" if missing or empty
-  const returnUrl = state?.returnUrl && state.returnUrl.trim() !== "" ? state.returnUrl : "/";
+  const returnUrl = safeRedirectPath(state?.returnUrl, "/");
+
+  if (!verifyOAuthStateCsrf(request, state)) {
+    return redirectWithOAuthError(
+      url,
+      "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn (CSRF). Vui lòng thử lại.",
+      { provider: "google", step: "invalid_state" }
+    );
+  }
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_SECRET;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
 
   if (!code) {
-    const redirect = NextResponse.redirect(new URL(`/login`, url.origin));
-    redirect.cookies.set("oauth_error", "Thiếu mã xác thực từ Google", {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      secure: true,
-      maxAge: 60,
+    return redirectWithOAuthError(url, "Thiếu mã xác thực từ Google", {
+      provider: "google",
+      step: "no_code",
+      details: {},
     });
-    redirect.cookies.set(
-      "oauth_debug",
-      Buffer.from(
-        JSON.stringify({ provider: "google", step: "no_code", details: {} })
-      ).toString("base64url"),
-      {
-        path: "/",
-        httpOnly: false,
-        sameSite: "lax",
-        secure: true,
-        maxAge: 60,
-      }
-    );
-    return redirect;
   }
 
   if (!clientId || !clientSecret || !redirectUri) {
-    const redirect = NextResponse.redirect(new URL(`/login`, url.origin));
-    redirect.cookies.set("oauth_error", "Google OAuth chưa được cấu hình", {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      secure: true,
-      maxAge: 60,
+    return redirectWithOAuthError(url, "Google OAuth chưa được cấu hình", {
+      provider: "google",
+      step: "config_missing",
+      details: {
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: !!clientId,
+        GOOGLE_CLIENT_SECRET: !!clientSecret,
+        NEXT_PUBLIC_GOOGLE_REDIRECT_URI: !!redirectUri,
+      },
     });
-    const missing = {
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: !!clientId,
-      GOOGLE_CLIENT_SECRET: !!clientSecret,
-      NEXT_PUBLIC_GOOGLE_REDIRECT_URI: !!redirectUri,
-    };
-    redirect.cookies.set(
-      "oauth_debug",
-      Buffer.from(
-        JSON.stringify({
-          provider: "google",
-          step: "config_missing",
-          details: missing,
-        })
-      ).toString("base64url"),
-      {
-        path: "/",
-        httpOnly: false,
-        sameSite: "lax",
-        secure: true,
-        maxAge: 60,
-      }
-    );
-    return redirect;
   }
 
   try {
@@ -262,14 +237,19 @@ export async function GET(request) {
     const appRefreshToken = apiResponse?.refreshToken || "";
     const appUser = apiResponse?.user || null;
 
-    // Set non-HttpOnly cookie for SSR reads; localStorage will be set in client step
-    const redirect = NextResponse.redirect(new URL(returnUrl, url.origin));
+    // Pass tokens strictly in response cookies, never in the URL query string.
+    const setTokenUrl = new URL("/auth/set-token", url.origin);
+    setTokenUrl.searchParams.set("return", returnUrl);
+
+    const redirect = NextResponse.redirect(setTokenUrl);
+    clearOAuthStateCookie(redirect, isHttps);
+
     if (appAccessToken) {
       redirect.cookies.set("auth_token", appAccessToken, {
         path: "/",
         httpOnly: false,
         sameSite: "lax",
-        secure: true,
+        secure: isHttps,
         maxAge: 60 * 60 * 24 * 7,
       });
     }
@@ -278,17 +258,10 @@ export async function GET(request) {
         path: "/",
         httpOnly: false,
         sameSite: "lax",
-        secure: true,
+        secure: isHttps,
         maxAge: 60 * 60 * 24 * 30,
       });
     }
-
-    const setTokenUrl = new URL("/auth/set-token", url.origin);
-    if (appAccessToken) setTokenUrl.searchParams.set("access", appAccessToken);
-    if (appRefreshToken)
-      setTokenUrl.searchParams.set("refresh", appRefreshToken);
-    setTokenUrl.searchParams.set("return", returnUrl);
-
     if (appUser) {
       redirect.cookies.set(
         "oauth_user",
@@ -297,13 +270,13 @@ export async function GET(request) {
           path: "/",
           httpOnly: false,
           sameSite: "lax",
-          secure: true,
+          secure: isHttps,
           maxAge: 60,
         }
       );
     }
 
-    return NextResponse.redirect(setTokenUrl);
+    return redirect;
   } catch (e) {
     console.error(e);
     const redirect = NextResponse.redirect(new URL(`/login`, url.origin));

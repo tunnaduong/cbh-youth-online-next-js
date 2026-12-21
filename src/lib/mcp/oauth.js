@@ -8,6 +8,22 @@ const AUTH_CODE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const CLIENT_ID_PREFIX = "cbhmcp_";
 const AUTH_CODE_PREFIX = "cbhcode_";
 
+// Track redeemed single-use authorization code JTIs in-process until expiry
+// so replayed codes are rejected immediately.
+const consumedAuthCodes = new Map();
+
+function markAuthCodeConsumed(jti, exp) {
+  const now = Date.now();
+  for (const [key, expiresAt] of consumedAuthCodes.entries()) {
+    if (expiresAt <= now) consumedAuthCodes.delete(key);
+  }
+  if (!jti || consumedAuthCodes.has(jti)) {
+    return false;
+  }
+  consumedAuthCodes.set(jti, exp);
+  return true;
+}
+
 const ALLOWED_CUSTOM_SCHEMES = new Set([
   "claude:",
   "cursor:",
@@ -26,12 +42,15 @@ export const OAUTH_CORS_HEADERS = {
 };
 
 function getSigningKey() {
-  const rawSecret =
-    process.env.MCP_OAUTH_SECRET ||
-    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_SECRET ||
-    process.env.NEXT_PUBLIC_FACEBOOK_CLIENT_SECRET ||
-    "cbh-youth-online-mcp-oauth-v1-fallback-secret";
-  return crypto.createHash("sha256").update(rawSecret).digest();
+  const rawSecret = process.env.MCP_OAUTH_SECRET;
+  if (!rawSecret || !String(rawSecret).trim()) {
+    throw new OAuthError(
+      "server_error",
+      "MCP_OAUTH_SECRET is not configured on the server.",
+      500
+    );
+  }
+  return crypto.createHash("sha256").update(String(rawSecret)).digest();
 }
 
 function toBase64Url(buf) {
@@ -308,6 +327,7 @@ export function createAuthorizationCode({
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
 
   const payload = JSON.stringify({
+    jti: crypto.randomBytes(16).toString("hex"),
     t: token,
     c: client_id,
     r: redirect_uri,
@@ -378,6 +398,10 @@ export function verifyAuthorizationCode(code, { client_id, redirect_uri, code_ve
 
   if (!timingSafeEqualStr(computedChallenge, data.ch)) {
     throw new OAuthError("invalid_grant", "PKCE code_verifier verification failed.", 400);
+  }
+
+  if (!markAuthCodeConsumed(data.jti, data.exp)) {
+    throw new OAuthError("invalid_grant", "Authorization code has already been used.", 400);
   }
 
   return {

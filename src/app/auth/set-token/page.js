@@ -10,6 +10,7 @@ import {
   isSessionFromApp,
 } from "@/utils/cookies";
 import { getRequest } from "@/services/api/ApiByAxios";
+import { safeRedirectPath } from "@/utils/externalLink";
 
 function getCookie(name) {
   if (typeof document === "undefined") return "";
@@ -27,16 +28,10 @@ function SetTokenInner() {
     // browser: a single-use code that's swapped for a token below, so the
     // token itself never sits in a URL (and the browser history).
     const handoffCode = searchParams.get("code");
-    let access = searchParams.get("access") || getCookie("auth_token");
-    const refresh = searchParams.get("refresh") || getCookie("refresh_token");
-    // Get return URL and ensure it's valid (not null/empty), default to "/"
-    const returnParam = searchParams.get("return");
-    // Only same-site paths: absolute URLs and "//evil.example" (or "/\evil",
-    // which browsers read the same way) would turn this into an open redirect.
-    const returnUrl =
-      returnParam && returnParam.startsWith("/") && !/^\/[/\\]/.test(returnParam)
-        ? returnParam
-        : "/";
+    let access = getCookie("auth_token");
+    const refresh = getCookie("refresh_token");
+    // Get return URL and validate strictly as a same-site relative path
+    const returnUrl = safeRedirectPath(searchParams.get("return"), "/");
     // ?logout=1: the mobile app has no signed-in account any more (signed
     // out, or "add account"), and its browser mustn't stay signed in either.
     // A session the app handed over is revoked on the API too; one the user

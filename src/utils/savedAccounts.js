@@ -5,6 +5,7 @@
  * in the usual TOKEN / auth_token / CURRENT_USER storage.
  */
 import { setAuthCookie, removeAuthCookie } from "@/utils/cookies";
+import { safeRedirectPath } from "@/utils/externalLink";
 
 const STORAGE_KEY = "SAVED_ACCOUNTS";
 export const MAX_SAVED_ACCOUNTS = 5;
@@ -93,7 +94,7 @@ export function activateSavedAccount(account, redirectTo = "/") {
   localStorage.setItem("TOKEN", account.token);
   localStorage.setItem("CURRENT_USER", JSON.stringify(account.user));
   setAuthCookie(account.token);
-  window.location.href = redirectTo;
+  window.location.href = safeRedirectPath(redirectTo, "/");
 }
 
 /** Leave the current account signed in (kept in the list) and open the login page. */

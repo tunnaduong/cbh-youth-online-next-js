@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { safeLinkHref } from "@/utils/externalLink";
+import { sanitizeIframeSrc } from "@/utils/htmlSanitizer";
 
 const MarkdownRenderer = ({ content, className = "" }) => {
   if (!content || content.trim() === "") {
@@ -16,31 +17,26 @@ const MarkdownRenderer = ({ content, className = "" }) => {
     );
   }
 
-  // Process content to handle iframes with whitelist (like backend)
+  // Process content to extract allowlisted iframe src URLs safely (no raw HTML injection)
   const processContent = (markdown) => {
     let processedContent = markdown;
 
-    // Extract iframes and validate them
-    const iframeRegex = /<iframe[^>]+src="([^"]+)"[^>]*>.*?<\/iframe>/gis;
-    const iframes = [];
+    const iframeRegex = /<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>[\s\S]*?<\/iframe>/gis;
+    const iframeSrcs = [];
     let match;
 
     while ((match = iframeRegex.exec(markdown)) !== null) {
-      const src = match[1];
-      // Whitelist: YouTube, Vimeo, SoundCloud
-      if (
-        /^(https?:)?\/\/((www\.)?(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)|w\.soundcloud\.com)\//.test(
-          src
-        )
-      ) {
-        iframes.push(match[0]);
+      const rawSrc = match[1] || match[2] || "";
+      const safeSrc = sanitizeIframeSrc(rawSrc);
+      if (safeSrc) {
+        iframeSrcs.push(safeSrc);
       }
     }
 
-    // Remove iframes from markdown content (they'll be added back as HTML)
-    processedContent = markdown.replace(iframeRegex, "");
+    // Remove raw iframe tags from markdown before passing to ReactMarkdown
+    processedContent = markdown.replace(/<iframe\b[\s\S]*?<\/iframe>/gis, "");
 
-    return { processedContent, iframes };
+    return { processedContent, iframeSrcs };
   };
 
   // Best-effort hashtag + @mention highlighting for the composer preview.
@@ -65,7 +61,7 @@ const MarkdownRenderer = ({ content, className = "" }) => {
       .join("");
   };
 
-  const { processedContent: iframeStrippedContent, iframes } =
+  const { processedContent: iframeStrippedContent, iframeSrcs } =
     processContent(content);
   const processedContent = linkifyHashtagsInMarkdown(iframeStrippedContent);
 
@@ -163,15 +159,20 @@ const MarkdownRenderer = ({ content, className = "" }) => {
         {processedContent}
       </ReactMarkdown>
 
-      {/* Render whitelisted iframes */}
-      {iframes.length > 0 && (
+      {/* Render whitelisted iframes cleanly without raw HTML injection */}
+      {iframeSrcs.length > 0 && (
         <div className="mt-4">
-          {iframes.map((iframe, index) => (
-            <div
-              key={index}
-              className="my-4 responsive-iframe-container"
-              dangerouslySetInnerHTML={{ __html: iframe }}
-            />
+          {iframeSrcs.map((safeSrc, index) => (
+            <div key={index} className="my-4 responsive-iframe-container">
+              <iframe
+                src={safeSrc}
+                title={`Embedded media ${index + 1}`}
+                loading="lazy"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              />
+            </div>
           ))}
         </div>
       )}

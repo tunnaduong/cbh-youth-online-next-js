@@ -1,3 +1,5 @@
+import { sanitizeHtml } from "@/utils/htmlSanitizer";
+
 export default function SEOContent({
   seoDescription,
   contentHtml,
@@ -14,7 +16,7 @@ export default function SEOContent({
         <div className="max-w-4xl mx-auto">
           {html ? (
             <div
-              dangerouslySetInnerHTML={{ __html: html }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
               className="prose prose-gray dark:prose-invert max-w-none"
             />
           ) : (

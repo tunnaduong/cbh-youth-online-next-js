@@ -26,6 +26,7 @@ import UserAvatar from "@/components/profile/UserAvatar";
 import MarkdownRenderer from "../ui/MarkdownRenderer";
 import { linkifyMentionsInHtml } from "@/utils/mentionRender";
 import { rewriteExternalLinksInHtml } from "@/utils/externalLink";
+import { sanitizeHtml } from "@/utils/htmlSanitizer";
 
 export default function Comment({
   comment,
@@ -418,13 +419,13 @@ export default function Comment({
                   {comment.comment && (
                     <div
                       className="text-gray-700 dark:text-gray-300 text-sm mb-1 prose custom-prose markdown-preview dark:prose-invert flex flex-col"
-                      dangerouslySetInnerHTML={{ __html: rewriteExternalLinksInHtml(linkifyMentionsInHtml(
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(rewriteExternalLinksInHtml(linkifyMentionsInHtml(
                         comment.comment,
                         Array.isArray(comment.mentions)
                           ? new Set(comment.mentions.map((m) => m.username.toLowerCase()))
                           : null,
                         { allowBroadcastMention: true, enableAiCommands: true }
-                      )) }}
+                      ))) }}
                     />
                   )}
                   {comment.image_urls?.length > 0 && (

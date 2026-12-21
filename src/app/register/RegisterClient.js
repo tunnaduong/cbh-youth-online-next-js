@@ -11,6 +11,7 @@ import { UserOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
 import { signupRequest } from "../Api";
 import { useAuthContext } from "@/contexts/Support";
 import Turnstile, { turnstileEnabled } from "@/components/auth/Turnstile";
+import { safeRedirectPath } from "@/utils/externalLink";
 
 function RegisterClientInner() {
   const router = useRouter();
@@ -35,13 +36,7 @@ function RegisterClientInner() {
   // Skip redirect if we're processing or if we manually handled redirect
   React.useEffect(() => {
     if (loggedIn && !processing && !manualRedirectRef.current) {
-      // Check for continue parameter and redirect to it, otherwise go home
-      const returnUrl = searchParams.get("continue");
-      const redirectUrl =
-        returnUrl && returnUrl.trim() !== ""
-          ? decodeURIComponent(returnUrl)
-          : "/";
-      router.push(redirectUrl);
+      router.push(safeRedirectPath(searchParams.get("continue"), "/"));
     }
   }, [loggedIn, router, processing, searchParams]);
 
@@ -85,12 +80,8 @@ function RegisterClientInner() {
         setCurrentUser(response.data.user);
         setUserToken(response.data.token);
 
-        // Redirect to return URL or home
-        // Check if returnUrl exists and is not empty string
-        const redirectUrl =
-          returnUrl && returnUrl.trim() !== ""
-            ? decodeURIComponent(returnUrl)
-            : "/";
+        // Redirect to return URL or home (validated against open redirect)
+        const redirectUrl = safeRedirectPath(returnUrl, "/");
 
         // Mark that we're handling redirect manually to prevent useEffect from running
         manualRedirectRef.current = true;

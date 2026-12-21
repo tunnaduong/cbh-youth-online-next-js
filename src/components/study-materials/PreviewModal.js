@@ -1,6 +1,7 @@
 "use client";
 
 import { Modal } from "antd";
+import { sanitizeHtml } from "@/utils/htmlSanitizer";
 
 export default function PreviewModal({ open, onClose, previewContent }) {
   return (
@@ -13,7 +14,7 @@ export default function PreviewModal({ open, onClose, previewContent }) {
     >
       <div
         className="prose dark:prose-invert max-w-none"
-        dangerouslySetInnerHTML={{ __html: previewContent }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewContent) }}
       />
     </Modal>
   );

@@ -17,6 +17,7 @@ import { extractHeadingsAndInjectIds } from "@/utils/toc";
 import ArticleToc from "./ArticleToc";
 import { linkifyMentionsInHtml } from "@/utils/mentionRender";
 import { rewriteExternalLinksInHtml } from "@/utils/externalLink";
+import { buildCleanIframeHtml, sanitizeHtml, sanitizeIframeSrc } from "@/utils/htmlSanitizer";
 import { findPreviewableUrlInHtml } from "@/utils/linkPreview";
 import LinkPreviewCard from "@/components/ui/LinkPreviewCard";
 import CreatePostModal from "@/components/modals/CreatePostModal";
@@ -218,30 +219,20 @@ export default function PostItem({
     return escapeHtmlText(finalText + "...");
   };
 
-  // Helper function to wrap iframes in responsive containers
+  // Helper function to rebuild & wrap allowlisted iframes in responsive containers
   const wrapIframes = (html) => {
     if (!html) return html;
 
-    // Regex to match iframe tags
-    const iframeRegex = /<iframe[^>]+src="([^"]+)"[^>]*>.*?<\/iframe>/gis;
+    const iframeRegex = /<iframe\b([^>]*)>[\s\S]*?<\/iframe>/gis;
 
-    return html.replace(iframeRegex, (match) => {
-      // Check if iframe is from whitelisted sources (YouTube, Vimeo)
-      const srcMatch = match.match(/src="([^"]+)"/);
-      if (srcMatch) {
-        const src = srcMatch[1];
-        const isWhitelisted =
-          /^(https?:)?\/\/((www\.)?(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)|w\.soundcloud\.com)\//.test(
-            src
-          );
-
-        if (isWhitelisted) {
-          // Wrap in responsive container
-          return `<div class="iframe-wrapper">${match}</div>`;
-        }
+    return html.replace(iframeRegex, (_match, attrs) => {
+      const srcMatch = String(attrs || "").match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const rawSrc = srcMatch ? srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? "" : "";
+      const safeSrc = sanitizeIframeSrc(rawSrc);
+      if (safeSrc) {
+        return `<div class="iframe-wrapper">${buildCleanIframeHtml(safeSrc)}</div>`;
       }
-
-      return match; // Return original if not whitelisted
+      return "";
     });
   };
 
@@ -912,10 +903,12 @@ export default function PostItem({
               __html:
                 !activeContent || activeContent.trim() === ""
                   ? '<span style="color: #9ca3af;">(Chưa có nội dung)</span>'
-                  : rewriteExternalLinksInHtml(
-                      single
-                        ? wrapIframes(contentWithHeadingIds)
-                        : getContentWithReadMore()
+                  : sanitizeHtml(
+                      rewriteExternalLinksInHtml(
+                        single
+                          ? wrapIframes(contentWithHeadingIds)
+                          : getContentWithReadMore()
+                      )
                     ),
             }}
             onClick={(e) => {
