@@ -51,6 +51,7 @@ export default function AdminPostsPage() {
         <Space size={4} wrap>
           {t.hidden ? <Tag color="red">Đã ẩn</Tag> : <Tag color="green">Hiển thị</Tag>}
           {t.pinned ? <Tag color="gold">Ghim</Tag> : null}
+          {t.is_ai_generated ? <Tag color="purple">AI tạo</Tag> : null}
           {t.privacy !== "public" ? <Tag>{t.privacy}</Tag> : null}
         </Space>
       ),

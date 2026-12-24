@@ -148,6 +148,7 @@ export default function ComposerClient() {
         subforum_id: draft.subforum_id ?? prev.subforum_id,
         privacy: draft.privacy || prev.privacy,
         anonymous: Boolean(draft.anonymous),
+        is_ai_generated: Boolean(draft.is_ai_generated),
       }));
       if (draft.subforum_id) handleSubforumChange(draft.subforum_id);
       if (draft.privacy) handleVisibilityChange(draft.privacy);

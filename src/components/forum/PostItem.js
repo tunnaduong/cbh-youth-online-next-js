@@ -852,6 +852,12 @@ export default function PostItem({
                   </button>
                 </div>
               )}
+              {post.is_ai_generated && (
+                <div className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-700 dark:border-violet-800/60 dark:bg-violet-950/40 dark:text-violet-300">
+                  <Sparkles size={12} className="shrink-0" />
+                  <span>Nội dung do AI tạo</span>
+                </div>
+              )}
               {single ? (
                 <h1 className="text-xl font-semibold mb-1 dark:text-neutral-300">
                   {activeTitle || (

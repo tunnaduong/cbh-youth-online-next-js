@@ -46,6 +46,7 @@ const makeModalSnapshot = ({
   subforum_id = null,
   privacy = "public",
   anonymous = false,
+  is_ai_generated = false,
   images = [],
   existingDocuments = [],
   documentFiles = [],
@@ -58,6 +59,7 @@ const makeModalSnapshot = ({
     subforum_id: subforum_id ?? null,
     privacy: privacy || "public",
     anonymous: Boolean(anonymous),
+    is_ai_generated: Boolean(is_ai_generated),
     images: images.map((img) =>
       img.kind === "existing" ? `e:${img.id}` : `n:${img.uid}`
     ),
@@ -158,6 +160,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
           const loadedSubforum = fetchedPost.subforum_id || null;
           const loadedPrivacy = fetchedPost.privacy || "public";
           const loadedAnonymous = Boolean(fetchedPost.anonymous);
+          const loadedAiGenerated = Boolean(fetchedPost.is_ai_generated);
 
           programmaticChangeRef.current = true;
           setData({
@@ -170,6 +173,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
             visibility: fetchedPost.visibility || 0,
             privacy: loadedPrivacy,
             anonymous: loadedAnonymous,
+            is_ai_generated: loadedAiGenerated,
           });
           descriptionHistoryRef.current = { undo: [], redo: [] };
           lastCommittedRef.current = { text: fetchedDescription, offset: 0 };
@@ -187,6 +191,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
               subforum_id: loadedSubforum,
               privacy: loadedPrivacy,
               anonymous: loadedAnonymous,
+              is_ai_generated: loadedAiGenerated,
               images: loadedImages,
               existingDocuments: loadedDocs,
               existingVideos: loadedVideos,
@@ -220,6 +225,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
     visibility: 0, // 0: not hidden from feed, 1: hidden from feed
     privacy: "public", // public, followers, private
     anonymous: false, // false: normal post, true: anonymous post
+    is_ai_generated: false,
   });
   const [existingDocuments, setExistingDocuments] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
@@ -444,6 +450,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
       visibility: 0,
       privacy: "public",
       anonymous: false,
+      is_ai_generated: false,
     });
     revokeAllObjectUrls();
     setImages([]);
@@ -464,6 +471,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
     subforum_id: data.subforum_id,
     privacy: data.privacy,
     anonymous: data.anonymous,
+    is_ai_generated: data.is_ai_generated,
     images,
     existingDocuments,
     documentFiles,
@@ -525,6 +533,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
       formData.append("visibility", data.visibility);
       formData.append("privacy", data.privacy);
       formData.append("anonymous", data.anonymous ? "1" : "0");
+      formData.append("is_ai_generated", data.is_ai_generated ? "1" : "0");
 
       const keptIds = [];
       const orderedNewFiles = [];
@@ -1048,6 +1057,7 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
           subforum_id: data.subforum_id,
           privacy: data.privacy,
           anonymous: data.anonymous,
+          is_ai_generated: Boolean(data.is_ai_generated),
         })
       );
     } catch {
@@ -1416,6 +1426,23 @@ const CreatePostModal = ({ open, onClose, isEditMode = false, postData = null, o
                   checked={data.anonymous}
                   onChange={(checked) =>
                     setData((prev) => ({ ...prev, anonymous: checked }))
+                  }
+                  size="default"
+                />
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border dark:!border-neutral-500 bg-gray-50 dark:bg-neutral-700">
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Nội dung do AI tạo
+                  </span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    Đánh dấu nếu bài viết hoặc tệp đính kèm được tạo bởi AI
+                  </span>
+                </div>
+                <Switch
+                  checked={Boolean(data.is_ai_generated)}
+                  onChange={(checked) =>
+                    setData((prev) => ({ ...prev, is_ai_generated: checked }))
                   }
                   size="default"
                 />

@@ -16,6 +16,7 @@ const makeComposerSnapshot = ({
   subforum_id = null,
   privacy = "public",
   anonymous = false,
+  is_ai_generated = false,
   images = [],
   existingDocuments = [],
   documentFiles = [],
@@ -28,6 +29,7 @@ const makeComposerSnapshot = ({
     subforum_id: subforum_id ?? null,
     privacy: privacy || "public",
     anonymous: Boolean(anonymous),
+    is_ai_generated: Boolean(is_ai_generated),
     images: images.map((img) =>
       img.kind === "existing" ? `e:${img.id}` : `n:${img.uid}`
     ),
@@ -152,6 +154,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
           const loadedSubforum = fetchedPost.subforum_id || null;
           const loadedPrivacy = fetchedPost.privacy || "public";
           const loadedAnonymous = Boolean(fetchedPost.anonymous);
+          const loadedAiGenerated = Boolean(fetchedPost.is_ai_generated);
 
           setData({
             title: loadedTitle,
@@ -163,6 +166,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
             visibility: fetchedPost.visibility || 0,
             privacy: loadedPrivacy,
             anonymous: loadedAnonymous,
+            is_ai_generated: loadedAiGenerated,
           });
           revokeAllObjectUrls();
           setImages(loadedImages);
@@ -177,6 +181,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
               subforum_id: loadedSubforum,
               privacy: loadedPrivacy,
               anonymous: loadedAnonymous,
+              is_ai_generated: loadedAiGenerated,
               images: loadedImages,
               existingDocuments: loadedDocs,
               existingVideos: loadedVideos,
@@ -213,6 +218,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     visibility: 0, // 0: not hidden from feed, 1: hidden from feed
     privacy: "public", // public, followers, private
     anonymous: false, // false: normal post, true: anonymous post
+    is_ai_generated: false,
   });
   const [existingDocuments, setExistingDocuments] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
@@ -246,6 +252,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       visibility: 0,
       privacy: "public",
       anonymous: false,
+      is_ai_generated: false,
     });
     revokeAllObjectUrls();
     setImages([]);
@@ -266,6 +273,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
     subforum_id: data.subforum_id,
     privacy: data.privacy,
     anonymous: data.anonymous,
+    is_ai_generated: data.is_ai_generated,
     images,
     existingDocuments,
     documentFiles,
@@ -314,6 +322,7 @@ export default function usePostComposer({ isEditMode = false, postData = null, o
       formData.append("visibility", data.visibility);
       formData.append("privacy", data.privacy);
       formData.append("anonymous", data.anonymous ? "1" : "0");
+      formData.append("is_ai_generated", data.is_ai_generated ? "1" : "0");
 
       // Collect ordered existing IDs, new files, and unified order tokens
       // ("existing:<id>" / "new:<index>") so the API preserves the exact order

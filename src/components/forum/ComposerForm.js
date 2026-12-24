@@ -378,16 +378,28 @@ export default function ComposerForm({
         </div>
       </div>
 
-      {/* Anonymous toggle + submit */}
+      {/* Anonymous & AI-generated toggles + submit */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-neutral-300">
-          <Switch
-            size="small"
-            checked={data.anonymous}
-            onChange={(checked) => setData((prev) => ({ ...prev, anonymous: checked }))}
-          />
-          Đăng ẩn danh
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-neutral-300">
+            <Switch
+              size="small"
+              checked={data.anonymous}
+              onChange={(checked) => setData((prev) => ({ ...prev, anonymous: checked }))}
+            />
+            Đăng ẩn danh
+          </label>
+          <Tooltip title="Đánh dấu nếu bài viết hoặc tệp đính kèm có nội dung do AI tạo">
+            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-neutral-300">
+              <Switch
+                size="small"
+                checked={Boolean(data.is_ai_generated)}
+                onChange={(checked) => setData((prev) => ({ ...prev, is_ai_generated: checked }))}
+              />
+              Nội dung do AI tạo
+            </label>
+          </Tooltip>
+        </div>
         <button
           type="button"
           onClick={handleSubmit}
