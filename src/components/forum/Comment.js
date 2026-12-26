@@ -27,6 +27,7 @@ import MarkdownRenderer from "../ui/MarkdownRenderer";
 import { linkifyMentionsInHtml } from "@/utils/mentionRender";
 import { rewriteExternalLinksInHtml } from "@/utils/externalLink";
 import { sanitizeHtml } from "@/utils/htmlSanitizer";
+import AiThinkingIndicator from "./AiThinkingIndicator";
 
 export default function Comment({
   comment,
@@ -450,6 +451,9 @@ export default function Comment({
                     <div className="absolute top-0 right-0 bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 text-xs px-2 py-1 rounded-full">
                       Đang cập nhật...
                     </div>
+                  )}
+                  {comment.ai_thinking && !isCollapsed && (
+                    <AiThinkingIndicator className="mt-2" />
                   )}
                 </div>
               )

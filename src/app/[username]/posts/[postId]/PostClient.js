@@ -43,6 +43,15 @@ const escapeHtml = (text) =>
     .replace(/>/g, "&gt;")
     .replace(/\n/g, "<br>");
 
+// Yoyo AI may be answering any comment in the tree (including a nested reply).
+const hasAiThinkingComment = (comments) =>
+  Array.isArray(comments) &&
+  comments.some(
+    (comment) =>
+      comment?.ai_thinking === true ||
+      hasAiThinkingComment(comment?.replies)
+  );
+
 export default function PostClient({ params, initialPost = null }) {
   const routePostId = params?.postId ?? params?.value?.postId ?? "";
   const routeUsername = params?.username ?? params?.value?.username ?? "";
@@ -69,6 +78,36 @@ export default function PostClient({ params, initialPost = null }) {
     post?.post?.id != null
       ? String(post.post.id)
       : extractNumericId(routePostId);
+
+  const pollTopicId = getTopicId();
+  const anyAiThinking = hasAiThinkingComment(comments);
+
+  // While Yoyo AI is answering a comment, poll until the reply replaces the
+  // "thinking" line, so every viewer sees the answer without refreshing.
+  useEffect(() => {
+    if (!anyAiThinking || !pollTopicId) return undefined;
+    let cancelled = false;
+    let attempts = 0;
+    const interval = setInterval(async () => {
+      attempts += 1;
+      if (attempts > 40) {
+        clearInterval(interval);
+        return;
+      }
+      try {
+        const response = await getPostDetail(pollTopicId);
+        if (cancelled || !response?.data) return;
+        if (response.data.comments) setComments(response.data.comments);
+        if (response.data.post) setPost(response.data);
+      } catch (err) {
+        // Transient network errors: keep polling until the attempt cap.
+      }
+    }, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [anyAiThinking, pollTopicId]);
 
   // Track view immediately when post detail page loads (only once)
   const trackView = async () => {
@@ -291,6 +330,7 @@ export default function PostClient({ params, initialPost = null }) {
                 content: response.data.content, // Server's raw markdown for editing
                 mentions: response.data?.mentions ?? comment.mentions ?? [], // Keep mentions up-to-date
                 updated_at: response.data.created_at,
+                ai_thinking: response.data?.ai_thinking ?? false,
                 isOptimistic: false, // Remove optimistic flag
               };
             }
@@ -480,6 +520,7 @@ export default function PostClient({ params, initialPost = null }) {
         created_at: response.data.created_at,
         isPending: false,
         is_owner: response.data?.is_owner ?? true,
+        ai_thinking: response.data?.ai_thinking ?? false,
         author: response.data?.author ?? newReply.author,
         target_comment_id: response.data?.target_comment_id ?? newReply.target_comment_id ?? null,
         target_author: response.data?.target_author ?? newReply.target_author ?? null,
@@ -602,6 +643,7 @@ export default function PostClient({ params, initialPost = null }) {
         votes: response.data?.votes ?? [],
         replies: [],
         isPending: false,
+        ai_thinking: response.data?.ai_thinking ?? false,
       };
 
       setComments((prev) => {
